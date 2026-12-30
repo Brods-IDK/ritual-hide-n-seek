@@ -1,0 +1,57 @@
+// Collision shapes and hiding data for every piece of furniture.
+// Local space: origin on the floor, front faces +z. Boxes are [cx, cy, cz, w, h, d].
+// hide.p    = where the player's eyes go when hiding (just outside the front face, looking +z)
+// hide.stand= where the Oni stands to search it
+// hide.view = shape of the gap the player peeks through
+const solid = (w, h, d) => [[0, h / 2, 0, w, h, d]];
+
+export const PROPS = {
+  // ---- hiding places ----
+  wardrobe: { label: 'Wardrobe', boxes: solid(1.2, 1.95, 0.6), hide: { p: [0, 0.95, 0.36], view: 'slats' } },
+  oshiire: { label: 'Futon Closet', boxes: solid(1.75, 1.95, 0.8), hide: { p: [0, 0.75, 0.46], view: 'crack' } },
+  linen: { label: 'Linen Cupboard', boxes: solid(0.6, 1.8, 0.45), hide: { p: [0, 0.6, 0.28], view: 'slats' } },
+  bed: { label: 'Under the Bed', boxes: [[0, 0.41, 0, 1.0, 0.28, 2.0], [0, 0.45, -0.96, 1.0, 0.9, 0.08]], hide: { p: [0, 0.2, 1.06], view: 'slit' } },
+  kotatsu: { label: 'Kotatsu', boxes: solid(1.2, 0.42, 1.2), hide: { p: [0, 0.22, 0.84], view: 'cloth' } },
+  curtain: { label: 'Curtain', boxes: [], hide: { p: [0, 0.75, 0.26], view: 'crack' } },
+  sinkcab: { label: 'Sink Cabinet', boxes: solid(1.8, 0.85, 0.62), hide: { p: [0.1, 0.42, 0.37], view: 'crack' } },
+  fridge: { label: 'Beside the Fridge', boxes: solid(0.65, 1.75, 0.65), hide: { p: [0.47, 0.55, 0.3], view: 'crack' } },
+  sofa: { label: 'Behind the Sofa', boxes: [[0, 0.2, 0.08, 1.8, 0.4, 0.7], [0, 0.4, -0.32, 1.8, 0.8, 0.2], [-0.8, 0.29, 0.08, 0.2, 0.58, 0.7], [0.8, 0.29, 0.08, 0.2, 0.58, 0.7]], hide: { p: [0, 0.9, -0.3], view: 'slit' } },
+  desk: { label: 'Under the Desk', boxes: [[0, 0.7, 0, 1.2, 0.05, 0.6], [-0.42, 0.34, 0, 0.36, 0.68, 0.58], [0.58, 0.34, 0, 0.04, 0.68, 0.58]], hide: { p: [0.17, 0.4, 0.36], view: 'slit' } },
+  boxes: { label: 'Cardboard Boxes', boxes: [[-0.15, 0.3, 0, 0.7, 0.6, 0.65], [0.38, 0.2, 0.02, 0.34, 0.4, 0.45], [-0.18, 0.75, -0.04, 0.5, 0.3, 0.45]], hide: { p: [-0.15, 0.36, 0.39], view: 'slit' } },
+  hamper: { label: 'Laundry Hamper', boxes: solid(0.6, 0.7, 0.5), hide: { p: [0, 0.5, 0.32], view: 'slit' } },
+  chest: { label: 'Toy Chest', boxes: solid(0.95, 0.55, 0.55), hide: { p: [0, 0.5, 0.34], view: 'slit' } },
+  byobu: { label: 'Folding Screen', boxes: solid(1.8, 1.5, 0.26), hide: { p: [0.1, 0.75, 0.24], view: 'round' } },
+  getabako: { label: 'Shoe Cabinet', boxes: solid(1.2, 1.0, 0.4), hide: { p: [0, 0.45, 0.26], view: 'slats' } },
+  futon: { label: 'Futon Pile', boxes: solid(1.0, 0.58, 0.7), hide: { p: [0, 0.3, 0.42], view: 'cloth' } },
+  washer: { label: 'Washing Machine', boxes: solid(0.6, 0.95, 0.6), hide: { p: [0, 0.5, 0.38], view: 'round' } },
+  table: { label: 'Under the Tablecloth', boxes: solid(1.4, 0.72, 0.85), hide: { p: [0, 0.36, 0.5], view: 'cloth' } },
+  bookcase: { label: 'Bookcase Cupboard', boxes: solid(1.0, 1.9, 0.35), hide: { p: [0, 0.36, 0.23], view: 'crack' } },
+  tansu: { label: 'Tansu Drawer', boxes: solid(1.0, 1.1, 0.45), hide: { p: [0, 0.42, 0.33], view: 'slit' } },
+  barrel: { label: 'Sake Barrel', boxes: solid(0.62, 0.72, 0.62), hide: { p: [0, 0.82, 0.16], view: 'slit' } },
+  tvstand: { label: 'TV Cabinet', boxes: solid(1.3, 0.5, 0.45), hide: { p: [0, 0.27, 0.28], view: 'slats' } },
+  piano: { label: 'Under the Piano', boxes: [[0, 0.6, -0.12, 1.45, 1.2, 0.36], [0, 0.68, 0.16, 1.4, 0.14, 0.3], [-0.66, 0.31, 0.2, 0.08, 0.62, 0.2], [0.66, 0.31, 0.2, 0.08, 0.62, 0.2]], hide: { p: [0, 0.4, 0.36], view: 'slit' } },
+  rack: { label: 'Clothes Rack', boxes: solid(1.2, 1.45, 0.4), hide: { p: [0, 0.75, 0.27], view: 'cloth' } },
+
+  // ---- dressing ----
+  bath: { label: 'Bath', boxes: [[0, 0.06, 0, 1.9, 0.12, 1.15], [0, 0.2, 0.52, 1.9, 0.4, 0.11], [0, 0.2, -0.52, 1.9, 0.4, 0.11], [0.9, 0.2, 0, 0.1, 0.4, 1.15], [-0.9, 0.2, 0, 0.1, 0.4, 1.15]] },
+  counter: { label: 'Counter', boxes: solid(2.7, 0.48, 0.5) },
+  stove: { boxes: solid(0.6, 0.85, 0.6) },
+  shelf: { boxes: [[0, 0.9, 0, 1.0, 1.8, 0.4]] },
+  chabudai: { boxes: [[0, 0.3, 0, 0.95, 0.06, 0.7], [0, 0.14, 0, 0.6, 0.28, 0.4]] },
+  chair: { boxes: solid(0.4, 0.44, 0.4) },
+  zabuton: { boxes: [] }, rug: { boxes: [] }, stool: { boxes: solid(0.3, 0.24, 0.24) }, bucket: { boxes: [] },
+  plant: { boxes: [[0, 0.18, 0, 0.32, 0.36, 0.32]] },
+  aircon: { boxes: [] }, clock: { boxes: [] }, calendar: { boxes: [] }, poster: { boxes: [] }, wallshelf: { boxes: [[0, 1.5, 0.1, 0.9, 0.03, 0.2]] },
+  lamp: { boxes: [] }, fan: { boxes: [[0, 0.03, 0, 0.3, 0.06, 0.3]] }, mags: { boxes: [] }, frontdoor: { boxes: [] }, papers: { boxes: [] }, umbrella: { boxes: [] },
+  beam: { boxes: [[0, 1.75, 0, 2.6, 0.12, 0.12]] },
+  vcr: { boxes: solid(0.44, 0.36, 0.34) }, remotestand: { boxes: solid(0.3, 0.24, 0.3) }, queuetvs: { boxes: [[0, 1.06, -0.05, 1.68, 1.28, 0.58]] }, bigtv: { boxes: [[0, 1.02, -0.05, 1.5, 1.2, 0.6]] }, midtv: { boxes: [[0, 0.9, -0.05, 1.2, 0.96, 0.6]] },
+  tvbench: { boxes: solid(2.3, 0.42, 0.7) },
+  tvtable: { boxes: solid(1.5, 0.42, 0.62) },
+  cabinetglass: { boxes: solid(1.5, 1.0, 0.4) },
+  altar: { boxes: solid(0.8, 1.3, 0.45) },
+};
+for (const p of Object.values(PROPS)) if (p.hide && !p.hide.stand) {
+  let front = 0.3; for (const b of p.boxes) front = Math.max(front, b[2] + b[5] / 2);
+  p.hide.stand = [0, front + 0.55];
+}
+export const rot = (r, x, z) => { switch (((r % 4) + 4) % 4) { case 0: return [x, z]; case 1: return [z, -x]; case 2: return [-x, -z]; default: return [-z, x]; } };

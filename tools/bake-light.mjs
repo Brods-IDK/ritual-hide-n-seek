@@ -1,0 +1,47 @@
+// Bakes soft light into the scenery: public/light-<map>.bin holds sqrt-encoded rgb + ambient occlusion per vertex.
+import { writeFileSync } from 'node:fs';
+import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
+import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import { buildWorld } from '../shared/world.js';
+import { MAPS, LOBBY, FLOOR_H } from '../shared/maps.js';
+import { buildStatic, lampsOf } from '../client/src/architecture.js';
+const ALB = { woodfloor: [0.32, 0.16, 0.07], tatami: [0.5, 0.42, 0.2], tile: [0.7, 0.72, 0.72], mosaic: [0.4, 0.5, 0.5], lino: [0.45, 0.35, 0.2], cardboard: [0.45, 0.3, 0.15], wicker: [0.4, 0.25, 0.1], print: [0.5, 0.45, 0.4], leaf: [0.6, 0.6, 0.6] };
+
+function bake(id) {
+  const lobby = id === 'lobby', world = buildWorld(lobby ? LOBBY : MAPS[id]), b = buildStatic(world, { lit: lobby });
+  const P = [], N = [], C = [], I = [], TM = []; const skip = new Set(['glass', 'water']), keys = Object.keys(b.b), start = {};
+  for (const k of keys) { const q = b.b[k], o = P.length / 3; start[k] = o; for (const v of q.p) P.push(v); for (const v of q.n) N.push(v); const base = k.split('@')[0], a = ALB[base] || [0.72, 0.72, 0.72]; for (let i = 0; i < q.c.length; i++) C.push(base === 'glow' ? 0 : q.c[i] * a[i % 3]); if (!skip.has(base)) for (let i = 0; i < q.i.length; i++) I.push(q.i[i] + o); }
+  const n = P.length / 3, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I.slice()); const bvh = new MeshBVH(g, { targetLeafSize: 8 }), ix = g.index.array;
+  const lamps = lobby ? lampsOf(world).map((l) => ({ ...l, i: 2.1 })) : [];
+  if (lobby) { for (const q of LOBBY.queues) { lamps.push({ x: q.x, y: 0.05, z: q.z, r: 0.9, c: new THREE.Color(q.color).toArray(), i: 0.35 }); lamps.push({ x: q.x, y: 1.1, z: 0.55, r: 0.5, c: [0.45, 0.65, 1], i: 0.35 }); } for (const [x, z] of [[3.2, 1.1], [-2.7, 1.1], [3.2, 8.5]]) lamps.push({ x, y: 1.0, z, r: 0.4, c: [0.4, 0.62, 1], i: 0.5 }); }
+  const windows = world.def.openings.filter((o) => o.window).map((o) => ({ x: o.x, y: (o.f || 0) * FLOOR_H + (o.y0 + o.h) / 2, z: o.z, w: o.w, h: o.h - o.y0, axis: o.axis }));
+  let s = 1234567; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) | 0; return (s >>> 0) / 4294967296; };
+  const ray = new THREE.Ray(), O = ray.origin, D = ray.direction, irr = new Float32Array(n * 3), ao = new Float32Array(n).fill(1);
+  // identical positions + normals share one result
+  const map = new Map(), rep = new Int32Array(n), uniq = []; for (let i = 0; i < n; i++) { const k = `${Math.round(P[i * 3] * 200)},${Math.round(P[i * 3 + 1] * 200)},${Math.round(P[i * 3 + 2] * 200)},${Math.round(N[i * 3] * 3)},${Math.round(N[i * 3 + 1] * 3)},${Math.round(N[i * 3 + 2] * 3)}`; if (!map.has(k)) { map.set(k, i); uniq.push(i); } rep[i] = map.get(k); }
+  const shadow = (px, py, pz, lx, ly, lz) => { const dx = lx - px, dy = ly - py, dz = lz - pz, d = Math.hypot(dx, dy, dz); O.set(px, py, pz); D.set(dx / d, dy / d, dz / d); const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, d - 0.02); return !h; };
+  const direct = new Float32Array(n * 3);
+  for (const i of uniq) {
+    const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2], px = P[i * 3] + nx * 0.012, py = P[i * 3 + 1] + ny * 0.012, pz = P[i * 3 + 2] + nz * 0.012;
+    for (const l of lamps) { if (Math.hypot(l.x - px, l.z - pz) > 9) continue; const S = 20; let vis = 0; for (let k = 0; k < S; k++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * l.r, lx = l.x + Math.cos(a) * r, lz = l.z + Math.sin(a) * r, ly = l.y - 0.09 + rnd() * 0.1 * 0, dx = lx - px, dy = ly - py, dz = lz - pz, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2), c = Math.max(0, (dx * nx + dy * ny + dz * nz) / d); if (c > 0 && shadow(px, py, pz, lx, ly, lz)) vis += c / (d2 + 0.25); } for (let k = 0; k < 3; k++) direct[i * 3 + k] += (vis / S) * l.i * l.c[k]; }
+    for (const w of windows) { if (Math.hypot(w.x - px, w.y - py, w.z - pz) > 8) continue; const S = 8; let vis = 0; for (let k = 0; k < S; k++) { const a = (rnd() - 0.5) * w.w * 0.9, h = (rnd() - 0.5) * w.h * 0.9, lx = w.x + (w.axis === 'x' ? a : 0), lz = w.z + (w.axis === 'z' ? a : 0), ly = w.y + h, dx = lx - px, dy = ly - py, dz = lz - pz, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2), c = Math.max(0, (dx * nx + dy * ny + dz * nz) / d), wc = Math.abs(w.axis === 'x' ? dz : dx) / d; if (c > 0 && shadow(px, py, pz, lx, ly, lz)) vis += (c * wc) / (d2 + 0.1); } const col = lobby ? [0.25, 0.2, 0.3] : [0.035, 0.055, 0.1]; for (let k = 0; k < 3; k++) direct[i * 3 + k] += (vis / S) * w.w * w.h * col[k]; }
+  }
+  for (let i = 0; i < n; i++) if (rep[i] !== i) for (let k = 0; k < 3; k++) direct[i * 3 + k] = direct[rep[i] * 3 + k];
+  irr.set(direct);
+  const RAYS = lobby ? 72 : 32, passes = lobby ? 3 : 1;
+  for (let pass = 0; pass < passes; pass++) {
+    const next = new Float32Array(n * 3);
+    for (const i of uniq) {
+      const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2], px = P[i * 3] + nx * 0.008, py = P[i * 3 + 1] + ny * 0.008, pz = P[i * 3 + 2] + nz * 0.008; let open = 0, r = 0, gg = 0, bb = 0; const off = rnd();
+      for (let k = 0; k < RAYS; k++) { const z = 1 - (2 * (k + 0.5)) / RAYS, a = (k + off) * 2.39996, q = Math.sqrt(1 - z * z); D.set(nx * 1.001 + q * Math.cos(a), ny * 1.001 + q * Math.sin(a), nz * 1.001 + z).normalize(); O.set(px, py, pz); const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, 12); if (!h) { open++; continue; } open += Math.min(1, h.distance / 0.55); const f = h.faceIndex * 3; for (let t = 0; t < 3; t++) { const v = ix[f + t]; r += irr[v * 3] * C[v * 3]; gg += irr[v * 3 + 1] * C[v * 3 + 1]; bb += irr[v * 3 + 2] * C[v * 3 + 2]; } }
+      ao[i] = open / RAYS; next[i * 3] = r / 3 / RAYS; next[i * 3 + 1] = gg / 3 / RAYS; next[i * 3 + 2] = bb / 3 / RAYS;
+    }
+    for (let i = 0; i < n; i++) { ao[i] = ao[rep[i]]; for (let k = 0; k < 3; k++) irr[i * 3 + k] = direct[i * 3 + k] + next[rep[i] * 3 + k]; }
+  }
+  const out = Buffer.alloc(n * 4), amb = lobby ? [0.05, 0.045, 0.045] : [0.0045, 0.0055, 0.0085]; for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) out[i * 4 + k] = Math.min(255, Math.sqrt((irr[i * 3 + k] + amb[k] * ao[i]) / 4) * 255); out[i * 4 + 3] = ao[i] * 255; }
+  writeFileSync(new URL(`../public/light-${id}.bin`, import.meta.url), out);
+  return `${id}: ${n} verts, ${(I.length / 3) | 0} tris, ${keys.length} materials`;
+}
+if (isMainThread) await Promise.all((process.argv.length > 2 ? process.argv.slice(2) : ['lobby', 'apartment', 'home', 'house']).map((id) => new Promise((r, j) => { const w = new Worker(new URL(import.meta.url), { workerData: id }); w.on('message', (m) => { console.log(m); r(); }); w.on('error', j); })));
+else parentPort.postMessage(bake(workerData));

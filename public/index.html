@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ritual Hide n' Seek</title>
+<meta name="claude:search" content="A first-person 3D horror hide-and-seek game set in dark Japanese homes. Players are macaques who perform the Hitori Kakurenbo ritual, then hide from an Oni until the timer runs out. Lobby is a 2000s apartment with clickable box TVs. Similar in movement to Gorilla Tag.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%23071463'/><rect x='4' y='6' width='24' height='18' rx='3' fill='%23c01c24'/><path d='M9 12l3-5 2 5M18 12l2-5 3 5' stroke='white' fill='none' stroke-width='2'/><circle cx='12' cy='17' r='2' fill='white'/><circle cx='20' cy='17' r='2' fill='white'/></svg>">
+<style>
+@font-face{font-family:DotGothic16;src:url('font.woff2') format('woff2');font-display:block}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#020204;color:#f4f6ff;font:18px/1.45 DotGothic16,monospace;overflow:hidden}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+.osd{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px;padding:clamp(20px,6vw,84px);background:linear-gradient(90deg,rgba(7,16,80,.93),rgba(7,16,80,.6) 55%,rgba(7,16,80,.12))}
+.osd::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 4px)}
+.osd>*{position:relative;z-index:1}
+h1{font-size:clamp(38px,7.4vw,92px);line-height:1;margin:0;font-weight:400;color:#ffe14d;text-shadow:4px 4px 0 #00051f;max-width:9em}
+p{margin:0;max-width:34em}
+button{font:inherit;font-size:24px;color:#fff;background:#071463;border:4px solid #5d7cff;padding:12px 24px;min-height:56px;cursor:pointer;text-align:left}
+button:hover,button:focus-visible{background:#ffe14d;color:#101a4a;border-color:#fff;outline:none}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 18px;margin:0;font-size:16px;color:#c5d0ff}dt{color:#6df0ff}dd{margin:0}
+.track{width:min(420px,80vw);height:22px;border:4px solid #5d7cff}#bar{height:100%;width:0;background:#ffe14d}
+#menu:not([hidden])~#hint,#boot:not([hidden])~#hint{display:none}#hint{position:fixed;left:50%;bottom:3%;transform:translateX(-50%);font-size:22px;text-shadow:2px 2px 0 #000;pointer-events:none;text-align:center}
+#keys{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#fff;border-radius:50%;opacity:.75;pointer-events:none;mix-blend-mode:difference}
+@media(max-height:620px){dl{font-size:13px}h1{font-size:44px}.osd{gap:8px}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="boot" class="osd"><h1>Ritual Hide n' Seek</h1><p id="load">Loading</p><div class="track"><div id="bar"></div></div></div>
+<div id="menu" class="osd" hidden>
+<h1>Ritual Hide n' Seek</h1>
+<div class="row"><button id="vr" hidden>Enter VR</button><button id="flat">Play with mouse and keyboard</button></div>
+<p id="novr">Open this page in your headset's browser to play in VR.</p>
+<dl>
+<dt>VR</dt><dd>Push off the floor and walls with your hands to move. Grip grabs, trigger clicks and hides, B or Y is the flashlight, right stick turns. Hold the left stick down to leave a round.</dd>
+<dt>Keyboard</dt><dd>WASD walk, Space jump, E grab or drop, click to use, 1 plush, 2 TV, F flashlight, T talk, hold Backspace to leave a round.</dd>
+</dl>
+</div>
+<div id="keys" hidden></div><div id="hint"></div>
+<script type="module" src="game.js"></script>
+</body>
+</html>

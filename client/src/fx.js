@@ -1,0 +1,14 @@
+import * as THREE from 'three';
+/** Droplets for splashes, drips and the salt water. */
+export class Drops {
+  constructor(scene, n = 260) { this.n = n; this.p = new Float32Array(n * 3).fill(-99); this.v = new Float32Array(n * 3); this.life = new Float32Array(n); this.i = 0; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); this.o = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xb8d4dc, size: 0.011, transparent: true, opacity: 0.8, depthWrite: false })); this.o.frustumCulled = false; scene.add(this.o); }
+  burst(pos, dir, n, spread, speed) { for (let k = 0; k < n; k++) { const i = this.i = (this.i + 1) % this.n, r = () => (Math.random() - 0.5) * 2 * spread, s = speed * (0.6 + Math.random() * 0.7); this.p.set([pos.x, pos.y, pos.z], i * 3); this.v.set([(dir.x + r()) * s, (dir.y + r()) * s, (dir.z + r()) * s], i * 3); this.life[i] = 0.9; } }
+  update(dt) { let any = false; for (let i = 0; i < this.n; i++) if (this.life[i] > 0) { any = true; this.life[i] -= dt; const k = i * 3; this.v[k + 1] -= 9.8 * dt; for (let j = 0; j < 3; j++) this.p[k + j] += this.v[k + j] * dt; if (this.life[i] <= 0) this.p[k + 1] = -99; } if (any) this.o.geometry.attributes.position.needsUpdate = true; this.o.visible = any; }
+}
+/** Pointer from a hand to something: thin for the remote, a glowing beam for hiding places. */
+export class Beam {
+  constructor(scene, color, r) { const g = new THREE.CylinderGeometry(r, r * 1.3, 1, 8, 1, true); g.translate(0, 0.5, 0); g.rotateX(-Math.PI / 2); this.m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); this.d = new THREE.Mesh(new THREE.SphereGeometry(r * 3.5, 12, 8), new THREE.MeshBasicMaterial({ color, toneMapped: false })); this.m.visible = this.d.visible = false; scene.add(this.m, this.d); }
+  show(a, b) { this.m.position.copy(a); this.m.lookAt(b); this.m.rotateY(Math.PI); this.m.scale.z = a.distanceTo(b); this.d.position.copy(b); this.d.scale.setScalar(Math.min(1, 0.25 + a.distanceTo(b) * 0.4)); this.m.visible = this.d.visible = true; } off() { this.m.visible = this.d.visible = false; }
+}
+const GV = 'varying vec3 n; varying vec3 v; void main(){ vec4 p=modelViewMatrix*vec4(position+normal*0.004,1.0); n=normalize(normalMatrix*normal); v=normalize(-p.xyz); gl_Position=projectionMatrix*p; }';
+export const glowMaterial = (c) => new THREE.ShaderMaterial({ vertexShader: GV, fragmentShader: 'uniform vec3 c; uniform float k; varying vec3 n; varying vec3 v; void main(){ float f=pow(1.0-abs(dot(normalize(n),normalize(v))),1.6); gl_FragColor=vec4(c*(0.05+0.5*f*f)*k,1.0); }', uniforms: { c: { value: new THREE.Color(c) }, k: { value: 1 } }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false });

@@ -1,0 +1,2 @@
+// One sheet of printed things: posters, calendar, clock face, book spines, magazines. Cells are in 0..8 units.
+export const ATLAS = { clock: [0, 0, 2, 2], calendar: [2, 0, 2, 3], poster1: [4, 0, 2, 3], poster2: [6, 0, 2, 3], spines: [0, 3, 4, 1], mags: [4, 3, 4, 2], sign1: [0, 4, 2, 2], sign2: [2, 4, 2, 2], sign3: [0, 6, 2, 2], talisman: [2, 6, 1, 2], paper: [3, 6, 1, 1], fusuma: [4, 5, 4, 3], label: [3, 7, 1, 1] };
