@@ -1,16 +1,54 @@
 // The Oni's body: skeleton, walk cycle, searching, lunging.
 import * as THREE from 'three';
-import { GEO } from './models.js';
+import { GEO, parseModels } from './models.js';
+import { seeThrough } from './materials.js';
 import { ONI_BONES } from '../../shared/rig.js';
 const lerp = (a, b, t) => a + (b - a) * t, S = Math.sin, C = Math.cos;
+// how each Oni's surface looks; the shapes are in public/onis.bin (the Red Oni is in models.bin so a match can always start)
+const SKIN = { akaoni: { g: 'oni', r: 0.52 }, ghoul: { g: 'ghoul', r: 0.6 }, yurei: { g: 'yurei', r: 0.82 }, banshee: { g: 'banshee', r: 0.7, glow: '#0b2a30' }, wraith: { g: 'wraith', r: 0.9 }, gasha: { g: 'gasha', r: 0.55 } };
+let ready = null; /** data: promise of the bytes of onis.bin */
+export const loadOnis = (data) => (ready ||= data.then(parseModels).catch((e) => { console.warn('extra Onis did not load', e); ready = null; }));
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _m = new THREE.Matrix4(), I4 = new THREE.Matrix4();
+const TURN = { L: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2), R: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2) };
 export class OniView {
-  constructor(world) {
-    this.w = world; this.root = new THREE.Group(); this.inner = new THREE.Group(); this.root.add(this.inner); this.b = {}; const pos = {}, list = [];
+  /** look: which Oni. legless: floats on a torn tail. self: seen through its own eyes */
+  constructor(world, { look = 'akaoni', legless = false, scale = 1, self = false } = {}) {
+    this.w = world; this.legless = legless; this.scale = scale; this.isSelf = self; this.root = new THREE.Group(); this.inner = new THREE.Group(); this.root.add(this.inner); this.inner.scale.setScalar(scale); this.b = {}; const pos = {}, list = [];
     for (const [n, par, p] of ONI_BONES) { const b = new THREE.Bone(); pos[n] = p; const q = par ? pos[par] : [0, 0, 0]; b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); (par ? this.b[par] : this.inner).add(b); this.b[n] = b; list.push(b); }
-    this.rest = Object.fromEntries(Object.entries(this.b).map(([k, b]) => [k, b.position.clone()])); this.root.updateMatrixWorld(true); const sk = new THREE.Skeleton(list), mk = (g, m) => { const o = new THREE.SkinnedMesh(GEO[g], m); o.castShadow = g !== 'oniEyes'; o.receiveShadow = true; o.frustumCulled = false; this.inner.add(o); o.updateMatrixWorld(true); o.bind(sk, new THREE.Matrix4()); return o; };
-    mk('oni', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52, side: THREE.DoubleSide })); mk('oniHair', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, side: THREE.DoubleSide })); this.eyeM = new THREE.MeshBasicMaterial({ vertexColors: true }); mk('oniEyes', this.eyeM);
-    this.p = new THREE.Vector3(); this.tp = new THREE.Vector3(); this.yaw = 0; this.ty = 0; this.state = 'rise'; this.t = 0; this.time = 0; this.phase = 0; this.speed = 0; this.k = { hunch: 0, reach: 0, lean: 0, roar: 0 }; this.root.visible = false; this.fresh = true; this.gone = 0; this.leaving = false;
+    this.rest = Object.fromEntries(Object.entries(this.b).map(([k, b]) => [k, b.position.clone()])); this.root.updateMatrixWorld(true);
+    // bind in model units, whatever size it is drawn at
+    this.sk = new THREE.Skeleton(list, list.map((b) => { const [, , p] = ONI_BONES.find((q) => this.b[q[0]] === b); return new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]); })); this.meshes = []; this.eyeM = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.dress(GEO[SKIN[look]?.g] ? look : 'akaoni'); if (this.look !== look && SKIN[look]) ready?.then(() => { if (GEO[SKIN[look].g] && !this.dead) this.dress(look); });
+    this.p = new THREE.Vector3(); this.tp = new THREE.Vector3(); this.yaw = 0; this.ty = 0; this.state = 'rise'; this.t = 0; this.time = 0; this.phase = 0; this.speed = 0; this.k = { hunch: 0, reach: 0, lean: 0, roar: 0 }; this.root.visible = false; this.fresh = true; this.gone = 0; this.leaving = false; this.old = new THREE.Vector3(); this.jaw = 0;
   }
+  dress(look) {
+    this.look = look; for (const m of this.meshes) { this.inner.remove(m); if (m.material !== this.eyeM) m.material.dispose(); } this.meshes = []; const s = SKIN[look];
+    const mk = (g, m, part) => { if (!GEO[g]) return; const o = new THREE.SkinnedMesh(GEO[g], m); o.castShadow = part !== 'eyes' && !this.isSelf; o.receiveShadow = true; o.frustumCulled = false; o.bindMode = 'attached'; o.bind(this.sk, I4); o.userData.part = part; this.inner.add(o); this.meshes.push(o); return o; };
+    const M = (r) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, side: THREE.DoubleSide, ...(s.glow ? { emissive: s.glow } : {}) }); mk(s.g, M(s.r), 'body'); if (!this.isSelf) { mk(s.g + 'Hair', M(0.7), 'hair'); mk(s.g + 'Eyes', this.eyeM, 'eyes'); } if (this.legless) mk(look + 'Tail', M(0.9), 'tail');
+    // hidden bones collapse to a point, taking their part of the mesh with them
+    if (this.isSelf) for (const n of ['head', 'neck']) this.b[n].scale.setScalar(0.001); if (this.legless) for (const n of ['legL', 'legR']) this.b[n].scale.setScalar(0.001); this.glow?.length && this.highlight(true);
+  }
+  dispose() { this.dead = true; this.root.removeFromParent(); for (const m of this.meshes) m.material.dispose(); this.sk.dispose(); }
+  /** stretch-free two bone arm from the shoulder to a wrist; long reaches lengthen it a little */
+  #arm(s, h) {
+    const B = this.b, k = this.inner.getWorldScale(_e).x, side = s === 'L' ? -1 : 1, up = B['arm' + s], fo = B['fore' + s], ha = B['hand' + s]; fo.position.copy(this.rest['fore' + s]); ha.position.copy(this.rest['hand' + s]); up.updateWorldMatrix(true, false); const S0 = up.getWorldPosition(_a); let l1 = 0.35 * k, l2 = 0.34 * k; const to = _b.copy(h.pos).sub(S0); let d = to.length() || 1e-3; const need = d / ((l1 + l2) * 0.985); if (need > 1) { const g = Math.min(need, 1.7); fo.position.multiplyScalar(g); ha.position.multiplyScalar(g); l1 *= g; l2 *= g; } d = Math.min(d, (l1 + l2) * 0.985); to.normalize();
+    const c = Math.min(1, Math.max(-1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))), pole = _c.set(side * 0.75, -0.9, 0.55).applyAxisAngle(_y.set(0, 1, 0), this.yaw); pole.addScaledVector(to, -pole.dot(to)).normalize(); const el = _d.copy(S0).addScaledVector(to, l1 * c).addScaledVector(pole, l1 * Math.sqrt(1 - c * c)), end = _x.copy(S0).addScaledVector(to, d);
+    const aim = (b, from, at) => { const x = _z.copy(at).sub(from).normalize().multiplyScalar(side), n = _y.copy(pole).addScaledVector(x, -pole.dot(x)).normalize().negate(), z = _e.crossVectors(x, n); _m.makeBasis(x, n, z); _q.setFromRotationMatrix(_m); b.parent.getWorldQuaternion(_p); b.quaternion.copy(_p.invert().multiply(_q)); b.updateWorldMatrix(false, false); };
+    const E = el.clone(), W = end.clone(); aim(up, S0.clone(), E); aim(fo, E, W); fo.getWorldQuaternion(_p); ha.quaternion.copy(_p.invert().multiply(_q.copy(h.quat).multiply(TURN[s])));
+  }
+  /** a player is the Oni: head and hands come from them. foot = height of the ground below, or null in the air */
+  pose(h, L, R, dt, foot = 0) {
+    this.root.visible = true; this.time += dt; const t = this.time, B = this.b, k = this.scale, f = _a.set(0, 0, -1).applyQuaternion(h.quat); if (Math.abs(f.y) > 0.92) f.set(0, 1, 0).applyQuaternion(h.quat).multiplyScalar(f.y > 0 ? -1 : 1); const ty = Math.atan2(-f.x, -f.z); let e = ty - this.yaw; e = Math.atan2(S(e), C(e)); if (this.fresh) { this.yaw = ty; this.fresh = false; this.old.copy(h.pos); } else this.yaw += Math.abs(e) > 1.1 ? e * 0.5 : e * (1 - Math.exp(-dt * 6));
+    const v = Math.hypot(h.pos.x - this.old.x, h.pos.z - this.old.z) / Math.max(dt, 1e-3); this.speed = lerp(this.speed, Math.min(v, 6), 1 - Math.exp(-dt * 8)); this.old.copy(h.pos); const oph = this.phase; this.phase += (dt * this.speed * Math.PI) / 0.78; if (!this.legless && Math.floor(oph / Math.PI) !== Math.floor(this.phase / Math.PI) && this.speed > 0.2) this.onStep?.(h.pos, this.speed > 1.8);
+    const p = this.phase, w = Math.min(1, this.speed / 0.8), set = (n, x, y, z) => B[n].rotation.set(x, y, z, 'YXZ'); B.hips.position.copy(this.rest.hips); this.root.rotation.y = this.yaw; this.root.position.set(h.pos.x, this.legless ? h.pos.y - 1.79 * k : foot, h.pos.z);
+    const lean = this.legless ? 0.12 + 0.05 * w : 0.17; set('hips', this.legless ? -0.12 - 0.35 * w : 0, 0.08 * w * S(p), 0); set('spine', -lean, -0.06 * w * S(p), 0.03 * S(t * 0.8)); set('chest', -lean * 0.8, 0, 0); set('neck', lean * 0.7, 0, 0);
+    this.root.updateMatrixWorld(true); B.neck.getWorldQuaternion(_p); B.head.quaternion.copy(_p.invert().multiply(h.quat)); B.head.updateWorldMatrix(false, false); const sc = this.isSelf ? 1000 : 1; const eye = _b.set(0, 0.05 * sc, -0.085 * sc).applyMatrix4(B.head.matrixWorld); if (this.isSelf) eye.copy(B.neck.getWorldPosition(_b)).add(_c.set(0, 0.16, -0.135).multiplyScalar(k).applyAxisAngle(_y.set(0, 1, 0), this.yaw));
+    this.root.position.x += h.pos.x - eye.x; this.root.position.z += h.pos.z - eye.z; const dy = h.pos.y - eye.y; let crouch = 0; if (this.legless) this.root.position.y += dy; else { crouch = Math.min(0.55, Math.max(-0.12, -dy / k)); B.hips.position.y -= crouch; if (-dy / k > 0.55) this.root.position.y += dy + 0.55 * k; if (-dy / k < -0.12) this.root.position.y += dy - 0.12 * k; crouch = Math.max(0, crouch); }
+    if (!this.legless) for (const s of ['L', 'R']) { const g = s === 'L' ? 1 : -1, q = s === 'L' ? p : p + Math.PI, l = S(q + Math.PI), knee = Math.max(0, C(q + Math.PI)) * w, a = Math.acos(Math.max(0.05, 1 - crouch / 0.92)); set('leg' + s, l * 0.5 * w + a, 0, g * -0.04); set('shin' + s, -(knee * 0.95 + a * 2 + 0.04), 0, 0); set('foot' + s, a * 0.95 + knee * 0.2 - Math.max(0, -l) * 0.3 * w, 0, 0); }
+    this.root.updateMatrixWorld(true); this.#arm('L', L); this.#arm('R', R); this.eyeM.color.setScalar(1.1 + 0.35 * S(t * 7));
+  }
+  /** glowing outline that shows through walls */
+  highlight(on) { for (const m of this.glow || []) m.removeFromParent(); this.glow = on ? this.meshes.filter((m) => m.userData.part === 'body').map((m) => { const o = new THREE.SkinnedMesh(m.geometry, seeThrough); o.bindMode = 'attached'; o.bind(this.sk, I4); o.frustumCulled = false; o.renderOrder = 8; this.inner.add(o); return o; }) : []; }
   /** server snapshot */
   see(o) { this.tp.set(o[0], o[1], o[2]); this.ty = o[3]; if (o[4] !== this.state) { this.state = o[4]; this.t = 0; this.onState?.(o[4]); } this.room = o[5]; this.spot = o[6]; if (this.fresh) { this.p.copy(this.tp); this.yaw = this.ty; this.fresh = false; } this.root.visible = true; }
   vanish() { this.leaving = true; this.gone = 0; }
@@ -29,7 +67,7 @@ export class OniView {
     }
     this.eyeM.color.setScalar(1 + 0.35 * S(t * 7) + (chase ? 0.8 : 0)); let y = this.p.y, x = this.p.x, z = this.p.z;
     if (st === 'rise') { const u = Math.min(1, this.t / 2.1), c = this.w.bathCenter, m = Math.min(1, Math.max(0, (this.t - 2.1) / 0.9)); y = lerp(-1.75, 0.12, u * u * (3 - 2 * u)) * (1 - m); x = lerp(c[0], x, m); z = lerp(c[2], z, m); }
-    this.root.position.set(x, y, z); this.root.rotation.y = this.yaw; if (this.leaving) { this.gone += dt; this.inner.position.y = -this.gone * this.gone * 1.4; this.inner.rotation.y += dt * 7; if (this.gone > 1.3) { this.root.visible = false; } }
+    this.root.position.set(x, y, z); this.root.rotation.y = this.yaw; if (this.legless) { this.inner.position.y = 0.06 * S(t * 1.7); B.hips.rotation.x = -0.15 - 0.3 * w; } if (this.leaving) { this.gone += dt; this.inner.position.y = -this.gone * this.gone * 1.4; this.inner.rotation.y += dt * 7; if (this.gone > 1.3) { this.root.visible = false; } }
     void cam;
   }
 }

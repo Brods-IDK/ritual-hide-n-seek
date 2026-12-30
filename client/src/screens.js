@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CATALOG, CATEGORY_NAMES, FUR_COLORS } from '../../shared/catalog.js';
 import { MAP_LIST } from '../../shared/maps.js';
+import { ALL_MAPS, GAMES } from '../../shared/onimaps.js';
 import { DIFFICULTIES, TIMES, fmtTime, MAX_PLAYERS } from '../../shared/config.js';
 
 const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }';
@@ -40,13 +41,14 @@ function keyboard(s, x, y, w, push, del, ok, okLabel) { const cw = w / 10, ch = 
 const slider = (s, id, label, x, y, w, v, set) => { s.text(label, x, y, 42); const n = 10, cw = (w - 330) / n; for (let i = 0; i < n; i++) s.btn(id + i, x + 330 + i * cw + 2, y - 30, cw - 4, 60, '', () => set((i + 1) / n), { on: v > (i + 0.5) / n }); };
 
 /** Main room TV: room code, colour, name, mic, settings */
-export function mainScreen(app) {
-  let tab = 'room', code = '', name = null;
+export function mainScreen(app, oni = false) {
+  let tab = oni ? 'modes' : 'room', code = '', name = null;
   const s = new Screen(1024, 768, (s) => {
-    s.rect(0, 0, 1024, 92, INK.deep); s.text("RITUAL HIDE N' SEEK", 34, 50, 52, INK.yellow); s.text('CH 3', 990, 50, 46, INK.green, 'right');
-    [['room', 'ROOM CODE'], ['color', 'COLOR'], ['name', 'NAME'], ['mic', 'MIC'], ['set', 'SETTINGS']].forEach(([k, l], i) => s.btn('t' + k, 24, 116 + i * 126, 282, 112, l, () => { tab = k; name = null; }, { on: tab === k, size: 48 }));
+    s.rect(0, 0, 1024, 92, INK.deep); s.text("RITUAL HIDE N' SEEK", 34, 50, 52, INK.yellow); s.text(oni ? 'BE THE ONI' : 'CH 3', 990, 50, oni ? 40 : 46, oni ? INK.red : INK.green, 'right'); const tabs = [...(oni ? [['modes', 'GAME MODES']] : []), ['room', 'ROOM CODE'], ['color', 'COLOR'], ['name', 'NAME'], ['mic', 'MIC'], ['set', 'SETTINGS']], th = 630 / tabs.length;
+    tabs.forEach(([k, l], i) => s.btn('t' + k, 24, 116 + i * th, 282, th - 12, l, () => { tab = k; name = null; }, { on: tab === k, size: 48 }));
     const X = 336, W = 664, p = app.profile, st = app.settings;
-    if (tab === 'room') {
+    if (tab === 'modes') { s.text('YOU ARE PLAYING', X, 142, 40, INK.dim); s.btn('goni', X, 176, W, 190, '', () => app.toast('Go to the next room to vote.'), { on: true }); s.text('BE THE ONI', X + 30, 236, 72, '#101a4a'); s.text('VOTE IN THE NEXT ROOM', X + 30, 312, 46, '#101a4a'); s.btn('greg', X, 392, W, 190, '', () => app.setMode('regular')); s.text('REGULAR', X + 30, 452, 72); s.text('CLICK TO GO BACK TO IT', X + 30, 528, 46, INK.dim); s.text(app.players.size < 2 ? 'NEEDS 2 OR MORE PLAYERS HERE' : `${app.players.size} PLAYERS HERE. UP TO 15 CAN PLAY`, X, 640, 42, app.players.size < 2 ? INK.red : INK.green, 'left', W); s.text(`ROOM ${app.net.code}`, X, 704, 42, INK.cyan); }
+    else if (tab === 'room') {
       s.text(app.net.online ? 'YOU ARE IN ROOM' : 'NO SERVER: SOLO PLAY', X, 142, 40, INK.dim); s.text(app.net.code || '....', X, 206, 78, INK.cyan); s.text(`${app.players.size} PLAYER${app.players.size === 1 ? '' : 'S'}`, X + W, 206, 46, INK.white, 'right');
       s.text('TYPE A CODE:', X, 288, 42, INK.dim); s.rect(X + 290, 256, W - 290, 64, INK.deep); s.text(code + '_', X + 306, 290, 52, INK.yellow);
       keyboard(s, X, 336, W, (k) => { if (code.length < 8) code += k; }, () => { code = code.slice(0, -1); }, () => { if (code) { app.joinRoom(code); code = ''; } }, 'JOIN'); s.btn('pub', X, 676, W, 74, 'LEAVE, FIND A PUBLIC ROOM', () => app.joinRoom(''), { size: 42, off: !app.net.online });
@@ -66,13 +68,13 @@ export function mainScreen(app) {
 export function shopScreen(app) {
   let cat = 'wear'; app.shopPick = { cat, id: app.profile.cos.wear };
   const s = new Screen(1024, 768, (s) => {
-    s.rect(0, 0, 1024, 92, INK.deep); s.text('COSMETICS', 34, 50, 56, INK.yellow); s.text(`YEN ${app.profile.yen}`, 990, 50, 50, INK.green, 'right'); Object.keys(CATALOG).forEach((k, i) => s.btn('c' + k, 24, 112 + i * 100, 330, 90, { wear: 'MACAQUE', glass: 'SALT WATER', tv: 'BOX TV', knife: 'KNIFE', plush: 'PLUSHIE' }[k], () => { cat = k; app.shopPick = { cat, id: app.profile.cos[k] }; }, { on: cat === k, size: 44 }));
+    s.rect(0, 0, 1024, 92, INK.deep); s.text('COSMETICS', 34, 50, 56, INK.yellow); s.text(`YEN ${app.profile.yen}`, 990, 50, 50, INK.green, 'right'); Object.keys(CATALOG).forEach((k, i) => s.btn('c' + k, 24, 112 + i * 87, 330, 79, { oni: 'ONI', wear: 'MACAQUE', glass: 'SALT WATER', tv: 'BOX TV', knife: 'KNIFE', plush: 'PLUSHIE' }[k], () => { cat = k; app.shopPick = { cat, id: app.profile.cos[k] }; }, { on: cat === k, size: 44 }));
     const X = 380, pick = app.shopPick.id; CATALOG[cat].forEach((it, i) => { const y = 112 + i * 63, own = app.owns(cat, it.id); s.btn('i' + it.id, X, y, 620, 57, '', () => { app.shopPick = { cat, id: it.id }; }, { on: pick === it.id }); const c = pick === it.id ? '#101a4a' : INK.white; s.text(it.name.toUpperCase(), X + 18, y + 30, 40, c); s.text(app.profile.cos[cat] === it.id ? 'WORN' : own ? 'OWNED' : String(it.price), X + 604, y + 30, 38, pick === it.id ? '#101a4a' : own ? INK.green : INK.yellow, 'right'); });
     const it = CATALOG[cat].find((q) => q.id === pick), own = app.owns(cat, pick), on = app.profile.cos[cat] === pick, can = app.profile.yen >= it.price; s.btn('do', 24, 640, 976, 104, on ? 'EQUIPPED' : own ? `EQUIP ${it.name.toUpperCase()}` : can ? `BUY ${it.name.toUpperCase()} FOR ${it.price} YEN` : `NEED ${it.price - app.profile.yen} MORE YEN`, () => app.buyOrEquip(cat, pick), { off: on || (!own && !can), size: 54, c: INK.green });
   }); s.state = () => [cat, app.shopPick.id, app.profile.yen, JSON.stringify(app.profile.cos)].join('|'); return s;
 }
 export function modeScreen(app) {
-  const s = new Screen(1024, 768, (s) => { s.rect(0, 0, 1024, 92, INK.deep); s.text('GAME MODES', 34, 50, 56, INK.yellow); s.btn('reg', 40, 130, 944, 250, '', () => app.toast('Regular is on. Go to the Maps room to play.'), { on: true }); s.text('REGULAR', 80, 200, 84, '#101a4a'); s.text('DO THE RITUAL, THEN HIDE.', 80, 282, 56, '#101a4a'); s.text('SELECTED', 944, 338, 44, '#8a1010', 'right'); s.btn('oni', 40, 410, 944, 250, '', () => {}, { off: true }); s.text('BE THE ONI', 80, 480, 84, INK.grey); s.text('ONE PLAYER HUNTS THE REST.', 80, 554, 56, INK.grey); s.text('COMING IN A LATER UPDATE', 944, 618, 44, INK.red, 'right'); s.text('MAPS ARE IN ROOM 3', 512, 712, 44, INK.dim, 'center'); }); s.state = () => 'x'; return s;
+  const s = new Screen(1024, 768, (s) => { s.rect(0, 0, 1024, 92, INK.deep); s.text('GAME MODES', 34, 50, 56, INK.yellow); s.btn('reg', 40, 130, 944, 250, '', () => app.toast('Regular is on. Go to the Maps room to play.'), { on: true }); s.text('REGULAR', 80, 200, 84, '#101a4a'); s.text('DO THE RITUAL, THEN HIDE.', 80, 282, 56, '#101a4a'); s.text('SELECTED', 944, 338, 44, '#8a1010', 'right'); s.btn('oni', 40, 410, 944, 250, '', () => app.setMode('oni')); s.text('BE THE ONI', 80, 480, 84, INK.red); s.text('ONE PLAYER HUNTS THE REST.', 80, 554, 56); s.text('2 TO 15 PLAYERS. CLICK TO GO', 944, 618, 44, INK.yellow, 'right'); s.text('MAPS ARE IN ROOM 3', 512, 712, 44, INK.dim, 'center'); }); s.state = () => 'x'; return s;
 }
 /** One of the four TVs at a queue square. kind: map | diff | max | time */
 export function queueScreen(app, qi, kind) {
@@ -86,4 +88,22 @@ export function queueScreen(app, qi, kind) {
     if (kind === 'time') { TIMES.forEach((t, i) => s.btn('t' + t, i < 3 ? 24 + i * 200 : 124 + (i - 3) * 200, i < 3 ? 86 : 208, 190, 112, fmtTime(t), () => set({ time: t }), { on: Q.time === t, off: (!host || locked) && Q.time !== t, size: 68 })); s.text('HIDING TIME', 320, 368, 48, INK.white, 'center'); }
   }); s.state = () => { const Q = q(); return [Q.host, Q.map, Q.diff, Q.max, Q.time, Q.ready, Q.ready && Math.ceil(Q.left), Q.members.length, app.net.id].join('|'); }; return s;
 }
-void CATEGORY_NAMES;
+/** small floor plan of a map */
+function plan(s, def, X, Y, W, H) {
+  const g = s.g, R = def.rooms.filter((r) => !r.f), x0 = Math.min(...R.map((r) => r.r[0])), z0 = Math.min(...R.map((r) => r.r[1])), x1 = Math.max(...R.map((r) => r.r[2])), z1 = Math.max(...R.map((r) => r.r[3])), k = Math.min(W / (x1 - x0), H / (z1 - z0)), ox = X + (W - (x1 - x0) * k) / 2, oy = Y + (H - (z1 - z0) * k) / 2, px = (x) => ox + (x - x0) * k, py = (z) => oy + (z - z0) * k;
+  g.lineWidth = 5; for (const r of R) { g.fillStyle = def.outdoor ? '#16301f' : INK.deep; g.fillRect(px(r.r[0]), py(r.r[1]), (r.r[2] - r.r[0]) * k, (r.r[3] - r.r[1]) * k); g.strokeStyle = def.outdoor ? '#5fae7c' : INK.cyan; g.strokeRect(px(r.r[0]), py(r.r[1]), (r.r[2] - r.r[0]) * k, (r.r[3] - r.r[1]) * k); }
+  g.fillStyle = INK.bg; for (const o of def.openings || []) if (!o.window && !(o.f || 0)) { const l = o.w * k; o.axis === 'x' ? g.fillRect(px(o.x) - l / 2, py(o.z) - 5, l, 10) : g.fillRect(px(o.x) - 5, py(o.z) - l / 2, 10, l); }
+  g.strokeStyle = '#d08a6a'; g.lineWidth = 4; for (const q of def.ruins || []) g.strokeRect(px(q.x - q.w / 2), py(q.z - q.d / 2), q.w * k, q.d * k); if (def.outdoor) { g.fillStyle = '#93a6f0'; for (const p of def.props) if (/grave|slab|jizo/.test(p[0])) g.fillRect(px(p[1]) - 2, py(p[2]) - 3, 4, 6); }
+  g.fillStyle = INK.dim; for (const v of def.stairs || []) if (!v.f) for (let i = 0; i < 7; i++) g.fillRect(px(v.x0 + ((v.x1 - v.x0) * i) / 7), py(v.z0), 3, (v.z1 - v.z0) * k);
+  const c = def.basin || def.bath; g.fillStyle = def.basin?.gold ? INK.yellow : INK.white; g.beginPath(); g.arc(px(c.x), py(c.z), Math.max(7, k * (def.basin ? 1.4 : 0.6)), 0, 7); g.fill();
+}
+/** A TV in the voting hall. stage: mode | map */
+export function voteScreen(app, stage, game, opt) {
+  const def = stage === 'map' ? ALL_MAPS[opt] : null, G = GAMES[stage === 'map' ? game : opt], s = new Screen(1024, 768, (s) => {
+    const v = app.vote, mine = v.votes[app.net.id] === opt, n = Object.values(v.votes).filter((o) => o === opt).length, going = v.stage === 'start';
+    s.rect(0, 0, 1024, 100, INK.deep); s.text(def ? def.name : G.name, 34, 54, 64, INK.yellow, 'left', 760); s.text(going ? '' : def || Object.keys(v.votes).length ? `${v.left}` : '', 990, 54, 70, v.left < 6 ? INK.red : INK.green, 'right');
+    if (def) { plan(s, def, 40, 130, 944, 330); s.text(def.blurb.toUpperCase(), 512, 498, 44, INK.dim, 'center', 960); } else G.rules.forEach((r, i) => s.text(r, 512, 190 + i * 104, 60, INK.white, 'center', 960));
+    if (going) { s.rect(60, 536, 904, 116, INK.green); s.text(`STARTING IN ${v.left}`, 512, 596, 76, '#06230f', 'center'); } else s.btn('vote', 60, 536, 904, 116, mine ? 'YOUR VOTE' : v.open ? 'VOTE' : `NEEDS ${v.need || 1} MORE PLAYER${(v.need || 1) > 1 ? 'S' : ''}`, () => { app.net.send({ t: 'vote', o: opt }); app.sound.play('vhs'); }, { on: mine, off: !v.open, size: 76, c: INK.green });
+    s.text(going ? 'CHOSEN' : `${n} PLAYER${n === 1 ? '' : 'S'} VOTED`, 512, 712, 56, n ? INK.yellow : INK.dim, 'center');
+  }); s.state = () => JSON.stringify(app.vote) + app.net.id; return s;
+}

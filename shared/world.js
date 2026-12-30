@@ -5,7 +5,8 @@ import { FLOOR_H, CEIL, WALL_T } from './maps.js';
 const r3 = (v) => Math.round(v * 1000) / 1000;
 export const aabb = (cx, cy, cz, w, h, d) => ({ x0: cx - w / 2, y0: cy - h / 2, z0: cz - d / 2, x1: cx + w / 2, y1: cy + h / 2, z1: cz + d / 2 });
 
-function wallPieces(def) {
+function wallPieces(def, CEIL) {
+  if (def.outdoor) return [];
   const lines = new Map();
   for (const room of def.rooms) {
     const [x0, z0, x1, z1] = room.r, f = room.f || 0;
@@ -29,37 +30,65 @@ function wallPieces(def) {
   }
   return out;
 }
-// rect minus one void rect
-function slab(r, v) {
-  if (!v || v[0] >= r[2] || v[2] <= r[0] || v[1] >= r[3] || v[3] <= r[1]) return [r];
-  const o = [], [x0, z0, x1, z1] = r, a = Math.max(x0, v[0]), b = Math.min(x1, v[2]), c = Math.max(z0, v[1]), d = Math.min(z1, v[3]);
-  if (a > x0) o.push([x0, z0, a, z1]); if (b < x1) o.push([b, z0, x1, z1]);
-  if (c > z0) o.push([a, z0, b, c]); if (d < z1) o.push([a, d, b, z1]);
-  return o;
+// rect minus a list of void rects
+function slab(r, voids) {
+  let list = [r];
+  for (const v of voids) list = list.flatMap((q) => {
+    if (v[0] >= q[2] || v[2] <= q[0] || v[1] >= q[3] || v[3] <= q[1]) return [q];
+    const o = [], [x0, z0, x1, z1] = q, a = Math.max(x0, v[0]), b = Math.min(x1, v[2]), c = Math.max(z0, v[1]), d = Math.min(z1, v[3]);
+    if (a > x0) o.push([x0, z0, a, z1]); if (b < x1) o.push([b, z0, x1, z1]);
+    if (c > z0) o.push([a, z0, b, c]); if (d < z1) o.push([a, d, b, z1]);
+    return o;
+  });
+  return list;
+}
+const h01 = (a, b = 0, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
+/** A small brick building that has mostly fallen down: short wall pieces of uneven height, one doorway, a few roof beams. */
+function ruin(q, k) {
+  const out = [], T = 0.24, { x, z, w, d, h = 2.3 } = q;
+  const side = (axis, c, a0, a1, door, s) => {
+    const n = Math.round((a1 - a0) / 0.5), L = (a1 - a0) / n, dm = (n - 1) / 2 + (h01(k, s) - 0.5) * 1.5;
+    for (let i = 0; i < n; i++) {
+      if (door && Math.abs(i - dm) < 1.1) continue;
+      const corner = Math.min(i, n - 1 - i), wave = 0.5 + 0.5 * Math.sin(i * 0.9 + k * 2.3 + s * 1.7), hh = Math.max(0.25, h * Math.min(1, 0.3 + 0.55 * wave + 0.25 * h01(i, k, s) + (corner < 1 ? 0.35 : 0)));
+      const m = a0 + L * (i + 0.5); out.push({ ...(axis === 'x' ? aabb(m, hh / 2, c, L, hh, T) : aabb(c, hh / 2, m, T, hh, L)), tag: 'brick' });
+    }
+  };
+  side('x', z - d / 2, x - w / 2, x + w / 2, q.door === 'n', 1); side('x', z + d / 2, x - w / 2, x + w / 2, q.door === 's', 2);
+  side('z', x - w / 2, z - d / 2 + T / 2, z + d / 2 - T / 2, q.door === 'w', 3); side('z', x + w / 2, z - d / 2 + T / 2, z + d / 2 - T / 2, q.door === 'e', 4);
+  for (let i = 0; i < 2; i++) if (h01(k, i, 9) > 0.35) out.push({ ...aabb(x + (i - 0.5) * w * 0.5, h - 0.09, z, 0.14, 0.16, d), tag: 'timber' });
+  return out;
 }
 
 export function buildWorld(def) {
-  const w = { def, id: def.id, rooms: def.rooms.map((r) => ({ ...r, f: r.f || 0, y: (r.f || 0) * FLOOR_H })), walls: wallPieces(def), boxes: [], spots: [], floors: [], ceilings: [], floorsN: 1, stairs: def.stairs || [] };
+  const FH = def.H || FLOOR_H, CH = def.C || CEIL;
+  const w = { def, id: def.id, H: FH, C: CH, rooms: def.rooms.map((r) => ({ ...r, f: r.f || 0, y: (r.f || 0) * FH })), walls: wallPieces(def, CH), boxes: [], spots: [], floors: [], ceilings: [], rails: [], floorsN: 1, stairs: (def.stairs || []).map((s) => ({ f: 0, wall: 's', ...s })) };
   w.floorsN = 1 + Math.max(...w.rooms.map((r) => r.f));
   const add = (b, tag) => { b.tag = tag; w.boxes.push(b); return b; };
   for (const p of w.walls) {
-    const y = p.f * FLOOR_H, h = p.y1 - p.y0, cy = y + (p.y0 + p.y1) / 2, len = p.b - p.a + (p.op ? 0 : 0.0), m = (p.a + p.b) / 2;
+    const y = p.f * FH, h = p.y1 - p.y0, cy = y + (p.y0 + p.y1) / 2, len = p.b - p.a, m = (p.a + p.b) / 2;
     add(p.axis === 'x' ? aabb(m, cy, p.c, len, h, WALL_T) : aabb(p.c, cy, m, WALL_T, h, len), 'wall');
     if (p.op?.window && p.y0 === 0) { const wy = y + (p.op.y0 + p.op.h) / 2, wh = p.op.h - p.op.y0; const b = add(p.axis === 'x' ? aabb(m, wy, p.c, len, wh, 0.05) : aabb(p.c, wy, m, 0.05, wh, len), 'window'); b.glass = true; }
   }
-  const v = def.stairs?.[0], vr = v && [v.x0, v.z0 - 0.02, v.x1, v.z1 + 0.1];
+  // holes in the floor of level f (and the ceiling below it): stairwells and open galleries
+  const holes = (f) => [...w.stairs.filter((s) => s.f === f - 1).map((s) => (s.wall === 's' ? [s.x0, s.z0 - 0.02, s.x1, s.z1 + 0.1] : [s.x0, s.z0 - 0.1, s.x1, s.z1 + 0.02])), ...(def.voids || []).filter((v) => v.f === f).map((v) => v.r)];
   for (const r of w.rooms) {
-    const hole = vr && r.f === 1 ? vr : null, up = vr && r.f === 0 ? vr : null;
-    for (const s of slab(r.r, hole)) { w.floors.push({ r: s, y: r.y, room: r }); add(aabb((s[0] + s[2]) / 2, r.y - 0.1, (s[1] + s[3]) / 2, s[2] - s[0], 0.2, s[3] - s[1]), 'floor'); }
-    for (const s of slab(r.r, up)) { w.ceilings.push({ r: s, y: r.y + CEIL, room: r }); add(aabb((s[0] + s[2]) / 2, r.y + CEIL + 0.05, (s[1] + s[3]) / 2, s[2] - s[0], 0.1, s[3] - s[1]), 'ceil'); }
+    for (const s of slab(r.r, holes(r.f))) { w.floors.push({ r: s, y: r.y, room: r }); add(aabb((s[0] + s[2]) / 2, r.y - 0.1, (s[1] + s[3]) / 2, s[2] - s[0], 0.2, s[3] - s[1]), 'floor'); }
+    if (def.outdoor) continue;
+    for (const s of slab(r.r, holes(r.f + 1))) { w.ceilings.push({ r: s, y: r.y + CH, room: r }); add(aabb((s[0] + s[2]) / 2, r.y + CH + (FH - CH - 0.2) / 2, (s[1] + s[3]) / 2, s[2] - s[0], FH - CH - 0.2, s[3] - s[1]), 'ceil'); }
   }
-  if (v) {
-    const n = v.steps, rise = FLOOR_H / n, run = (v.x1 - v.x0) / n;
-    for (let i = 0; i < n; i++) { const h = rise * (i + 1); add(aabb(v.x0 + run * (i + 0.5), h / 2, (v.z0 + v.z1) / 2, run, h, v.z1 - v.z0), 'stair'); }
-    add(aabb((v.x0 + v.x1) / 2, FLOOR_H + 0.45, v.z0 - 0.03, v.x1 - v.x0, 0.9, 0.06), 'rail');
-    add(aabb(v.x0 - 0.03, FLOOR_H + 0.45, (v.z0 + v.z1) / 2, 0.06, 0.9, v.z1 - v.z0), 'rail');
+  const rail = (x0, z0, x1, z1, y) => { w.rails.push({ x0, z0, x1, z1, y }); add(aabb((x0 + x1) / 2, y + 0.45, (z0 + z1) / 2, Math.max(0.06, x1 - x0), 0.9, Math.max(0.06, z1 - z0)), 'rail'); };
+  for (const v of w.stairs) {
+    const n = v.steps, rise = FH / n, run = (v.x1 - v.x0) / n, y = v.f * FH;
+    for (let i = 0; i < n; i++) { const h = rise * (i + 1); add(aabb(v.x0 + run * (i + 0.5), y + h / 2, (v.z0 + v.z1) / 2, run, h, v.z1 - v.z0), 'stair'); }
+    const e = v.wall === 's' ? v.z0 - 0.03 : v.z1 + 0.03; rail(v.x0, e, v.x1, e, y + FH); rail(v.x0 - 0.03, v.z0, v.x0 - 0.03, v.z1, y + FH);
   }
-  w.props = def.props.filter((p) => !p[4]?.skip).map(([type, x, z, r = 0, o = {}]) => ({ type, x, z, r, y: (o.f || 0) * FLOOR_H, f: o.f || 0, ...o }));
+  for (const v of def.voids || []) { const [a, b, c, d] = v.r, y = v.f * FH; rail(a, b, c, b, y); rail(a, d, c, d, y); rail(a, b, a, d, y); rail(c, b, c, d, y); }
+  if (def.outdoor) {
+    const [x0, z0, x1, z1] = w.rooms[0].r, X = (x0 + x1) / 2, Z = (z0 + z1) / 2, H = 9; for (const b of [aabb(X, H / 2, z0, x1 - x0, H, 0.3), aabb(X, H / 2, z1, x1 - x0, H, 0.3), aabb(x0, H / 2, Z, 0.3, H, z1 - z0), aabb(x1, H / 2, Z, 0.3, H, z1 - z0)]) add(b, 'bound');
+    (def.ruins || []).forEach((q, k) => { for (const b of ruin(q, k + 1)) add(b, b.tag); });
+  }
+  w.props = def.props.filter((p) => !p[4]?.skip).map(([type, x, z, r = 0, o = {}]) => ({ type, x, z, r, y: (o.f || 0) * FH, f: o.f || 0, ...o }));
   for (const p of w.props) {
     const d = PROPS[p.type]; if (!d) throw new Error('unknown prop ' + p.type);
     for (const b of d.boxes) { const [cx, cz] = rot(p.r, b[0], b[2]); const q = p.r % 2; add(aabb(p.x + cx, p.y + b[1], p.z + cz, q ? b[5] : b[3], b[4], q ? b[3] : b[5]), p.type); }
@@ -80,12 +109,31 @@ export function buildWorld(def) {
     const q = def.bath.r % 2; w.water = aabb(def.bath.x, 0.24, def.bath.z, q ? 0.95 : 1.7, 0.24, q ? 1.7 : 0.95);
     w.bathCenter = [def.bath.x, 0, def.bath.z];
     const [ox, oz] = rot(def.bath.r, 0, 1.2); w.oniSpawn = [def.bath.x + ox, 0, def.bath.z + oz];
+    // Be The Oni fits up to 15 in here. Everyone past the first six stands behind, plush in hand.
+    const room = w.rooms.find((r) => r.id === def.bathRoom), crowd = (slots, tx, tz, top) => standees(w, room.r, tx, tz, 9, slots.map((s) => s.stand)).forEach(([x, z], i) => { const dx = tx - x, dz = tz - z, l = Math.hypot(dx, dz) || 1; slots.push({ stand: [x, 0, z], water: [x + (dx / l) * 0.36, 0.62, z + (dz / l) * 0.36], top: [x + (dx / l) * 0.36, 0.62, z + (dz / l) * 0.36], rest: top(i + 6), far: true }); });
+    w.bathAll = w.bathSlots.slice(); w.counterAll = w.counterSlots.slice(); const cx = def.counter;
+    crowd(w.bathAll, ...[...rot(def.bath.r, 0, 0.3)].map((v, k) => v + (k ? def.bath.z : def.bath.x)), (i) => at(def.bath, -0.62 + ((i - 6) % 5) * 0.31, i > 10 ? -0.02 : -0.27).map((v, k) => (k === 1 ? 0.3 : v)));
+    crowd(w.counterAll, cx.x, cx.z, (i) => at(cx, -0.88 + (i - 6) * 0.22, -0.13).map((v, k) => (k === 1 ? 0.48 : v)));
+    w.starts = standees(w, w.rooms.find((r) => def.spawn.x >= r.r[0] && def.spawn.x <= r.r[2] && def.spawn.z >= r.r[1] && def.spawn.z <= r.r[3]).r, def.spawn.x, def.spawn.z, 15, []);
+  }
+  if (def.basin) {
+    // a round basin in the middle of the map with room for the whole lobby around it
+    const B = def.basin; w.bathCenter = [B.x, 0, B.z]; w.basin = B; w.oniSpawn = [B.x, 0, B.z + 2.3];
+    w.basinSlots = Array.from({ length: 15 }, (_, i) => { const a = (i * 7 * Math.PI * 2) / 15, s = Math.sin(a), c = Math.cos(a); return { stand: [B.x + s * 1.82, 0, B.z + c * 1.82], water: [B.x + s * 1.06, B.y + 0.05, B.z + c * 1.06], eye: 0.95 }; });
   }
   return w;
 }
 export function roomAt(w, x, y, z) {
-  const f = w.floorsN > 1 && y > FLOOR_H - 0.35 ? 1 : 0;
+  const f = Math.min(w.floorsN - 1, Math.max(0, Math.floor((y + 0.35) / w.H)));
   return w.rooms.find((r) => r.f === f && x >= r.r[0] && x <= r.r[2] && z >= r.r[1] && z <= r.r[3]) || null;
+}
+/** Free standing places on the ground floor, nearest to (tx, tz) first. */
+export function standees(w, r, tx, tz, n, taken, gap = 0.44) {
+  const obs = w.boxes.filter((b) => b.y0 < 1 && b.y1 > 0.05), c = [];
+  for (let x = r[0] + 0.3; x < r[2] - 0.28; x += 0.13) for (let z = r[1] + 0.3; z < r[3] - 0.28; z += 0.13) if (!obs.some((b) => x > b.x0 - 0.2 && x < b.x1 + 0.2 && z > b.z0 - 0.2 && z < b.z1 + 0.2)) c.push([x, z, Math.hypot(x - tx, z - tz)]);
+  c.sort((a, b) => a[2] - b[2]); const out = [], far = (x, z) => out.every((q) => Math.hypot(q[0] - x, q[1] - z) >= gap) && taken.every((q) => Math.hypot(q[0] - x, q[2] - z) >= gap);
+  for (const q of c) { if (out.length >= n) break; if (far(q[0], q[1])) out.push([q[0], q[1]]); }
+  return out.length < n && gap > 0.15 ? standees(w, r, tx, tz, n, taken, gap * 0.86) : out;
 }
 /** Segment test against the solid boxes. Returns the distance to the first hit, or Infinity. */
 export function rayBoxes(boxes, ox, oy, oz, dx, dy, dz, max, skip) {

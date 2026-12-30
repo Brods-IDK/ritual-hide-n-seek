@@ -1,6 +1,6 @@
 {
   "name": "ritual-hide-n-seek",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A VR hide-and-seek horror game with arm-swinging monkey locomotion, based on Hitori Kakurenbo.",
   "type": "module",
   "private": true,
@@ -8,7 +8,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "models": "node tools/bake-models.mjs",
+    "models": "node tools/bake-models.mjs && node tools/bake-onis.mjs",
     "light": "node tools/bake-light.mjs",
     "bake": "npm run models && npm run light",
     "build": "node tools/build.mjs",

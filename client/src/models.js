@@ -1,10 +1,6 @@
 // Loads the sculpted models (public/models.bin) into three.js geometries.
 import * as THREE from 'three';
 export const GEO = {};
-export async function loadModels(url, onProgress) {
-  const res = await fetch(url); if (!res.ok) throw new Error('models.bin ' + res.status);
-  parseModels(await res.arrayBuffer()); onProgress?.(1);
-}
 export function parseModels(buf) {
   const hl = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), o = 4 + hl;
   for (const [name, m] of Object.entries(head)) {

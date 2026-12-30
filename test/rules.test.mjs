@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAP_LIST, MAPS, LOBBY } from '../shared/maps.js';
 import { buildWorld, roomAt } from '../shared/world.js';
+import { MANSION, GRAVEYARD, ONI_LOBBY } from '../shared/onimaps.js';
+import { Nav } from '../shared/nav.js';
 import { mapWorld } from '../shared/match.js';
 import { Room } from '../shared/room.js';
 import { Oni } from '../shared/oni.js';
@@ -21,18 +23,27 @@ for (const m of MAP_LIST) test(`${m.id}: ${m.spots} hiding spots, all reachable 
 });
 test('furniture does not overlap other furniture, doors or walls', () => {
   const bad = [];
-  for (const def of [...MAP_LIST, LOBBY]) {
-    const w = buildWorld(def), f = w.boxes.filter((b) => !['wall', 'floor', 'ceil', 'window', 'stair', 'rail', 'beam'].includes(b.tag));
+  for (const def of [...MAP_LIST, LOBBY, MANSION, GRAVEYARD, ONI_LOBBY]) {
+    const w = buildWorld(def), f = w.boxes.filter((b) => !['wall', 'floor', 'ceil', 'window', 'stair', 'rail', 'beam', 'bound', 'brick', 'timber'].includes(b.tag));
     const hit = (a, b, e) => a.x0 < b.x1 - e && a.x1 > b.x0 + e && a.y0 < b.y1 - e && a.y1 > b.y0 + e && a.z0 < b.z1 - e && a.z1 > b.z0 + e;
     for (let i = 0; i < f.length; i++) {
       for (let j = i + 1; j < f.length; j++) if (f[i].tag !== f[j].tag && hit(f[i], f[j], 0.02)) bad.push(`${def.id}: ${f[i].tag} x ${f[j].tag}`);
-      for (const b of w.boxes) if (['wall', 'stair'].includes(b.tag) && hit(f[i], b, 0.02)) bad.push(`${def.id}: ${f[i].tag} x ${b.tag} @${f[i].x0.toFixed(2)},${f[i].z0.toFixed(2)}`);
-      for (const o of def.openings) if (!o.window) { const y = (o.f || 0) * 2.75, h = o.w / 2; const d = o.axis === 'x' ? { x0: o.x - h, x1: o.x + h, z0: o.z - 0.55, z1: o.z + 0.55 } : { x0: o.x - 0.55, x1: o.x + 0.55, z0: o.z - h, z1: o.z + h }; if (hit(f[i], { ...d, y0: y, y1: y + 2 }, 0.02)) bad.push(`${def.id}: ${f[i].tag} blocks door ${o.x},${o.z}`); }
+      for (const b of w.boxes) if (['wall', 'stair', 'rail', 'brick', 'bound'].includes(b.tag) && hit(f[i], b, 0.02)) bad.push(`${def.id}: ${f[i].tag} x ${b.tag} @${f[i].x0.toFixed(2)},${f[i].z0.toFixed(2)}`);
+      for (const o of def.openings) if (!o.window) { const y = (o.f || 0) * w.H, h = o.w / 2; const d = o.axis === 'x' ? { x0: o.x - h, x1: o.x + h, z0: o.z - 0.55, z1: o.z + 0.55 } : { x0: o.x - 0.55, x1: o.x + 0.55, z0: o.z - h, z1: o.z + h }; if (hit(f[i], { ...d, y0: y, y1: y + 2 }, 0.02)) bad.push(`${def.id}: ${f[i].tag} blocks door ${o.x},${o.z}`); }
     }
   }
   assert.deepEqual([...new Set(bad)], []);
 });
 
+test('mansion and graveyard: every room and floor can be reached from the bath', () => {
+  for (const def of [MANSION, GRAVEYARD]) {
+    const w = buildWorld(def), nav = new Nav(w); assert.equal(w.basinSlots.length, 15);
+    for (const s of w.basinSlots) for (const b of w.boxes) if (b.tag !== 'floor') assert.ok(!(s.stand[0] > b.x0 - 0.12 && s.stand[0] < b.x1 + 0.12 && s.stand[2] > b.z0 - 0.12 && s.stand[2] < b.z1 + 0.12 && b.y0 < 1), def.id + ' slot blocked by ' + b.tag);
+    for (const r of w.rooms) { let ok = 0; for (const [u, v] of [[0.5, 0.5], [0.3, 0.62], [0.7, 0.3], [0.1, 0.1], [0.92, 0.9]]) if (nav.path(w.oniSpawn, [r.r[0] + (r.r[2] - r.r[0]) * u, r.y, r.r[1] + (r.r[3] - r.r[1]) * v])) ok++; assert.ok(ok >= 2, `${def.id} ${r.id} ${ok}`); }
+    for (const q of def.ruins || []) assert.ok(nav.path(w.oniSpawn, [q.x, 0, q.z]), 'ruin at ' + q.x + ',' + q.z);
+  }
+});
+test('the regular bathrooms fit 15 players', () => { for (const m of MAP_LIST) { const w = buildWorld(m); for (const l of [w.bathAll, w.counterAll, w.starts]) assert.equal(l.length, 15, m.id); for (const s of [...w.bathAll, ...w.counterAll]) assert.equal(roomAt(w, s.stand[0], 0.5, s.stand[2])?.id, 'bath'); let g = 9; for (const l of [w.bathAll, w.counterAll]) for (const a of l) for (const b of l) if (a !== b) g = Math.min(g, Math.hypot(a.stand[0] - b.stand[0], a.stand[2] - b.stand[2])); console.log(m.id, 'closest pair', g.toFixed(2)); } });
 const pose = (x, y, z) => [x, y, z, 0, 0, 0, 1, x, y, z, 0, 0, 0, 1, x, y, z, 0, 0, 0, 1, 0];
 function lobby(n) {
   const log = {}, r = new Room('TEST', (id, m) => (log[id] ||= []).push(structuredClone(m)));

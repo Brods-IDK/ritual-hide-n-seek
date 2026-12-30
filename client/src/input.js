@@ -1,8 +1,14 @@
 // One view of the player's hands, whether they come from VR controllers or a mouse and keyboard.
 import * as THREE from 'three';
-const mk = () => ({ on: false, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), rayPos: new THREE.Vector3(), rayQuat: new THREE.Quaternion(), trigger: false, triggerDown: false, triggerUp: false, grip: false, gripDown: false, gripUp: false, a: false, aDown: false, b: false, bDown: false, stick: [0, 0], click: false, clickDown: false, gp: null });
+const mk = () => ({ on: false, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), rayPos: new THREE.Vector3(), rayQuat: new THREE.Quaternion(), trigger: false, triggerDown: false, triggerUp: false, grip: false, gripDown: false, gripUp: false, a: false, aDown: false, b: false, bDown: false, stick: [0, 0], click: false, clickDown: false, gp: null, aim: new THREE.Quaternion() });
 const FLAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.35, 0, 0));
-const ROLL = { L: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.45), R: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.45) };
+// WebXR grip space: -z runs along a held rod towards the thumb, +x comes out of the back of the right hand (out of the palm of the left), +y points back to the arm.
+// The hand models have their fingers along -z and the palm facing -y, so these turn a grip pose into the pose of the real hand.
+const B = (x, y, z) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z)));
+export const PALM = { R: B([0, 0, 1], [1, 0, 0], [0, 1, 0]), L: B([0, 0, -1], [-1, 0, 0], [0, 1, 0]) };
+/** Direction things in the hand point in, worked out from the hand alone: how a Touch controller sits in the fist. Used for other players. */
+const G = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 4, 0, 0)), OFF = { L: PALM.L.clone().invert().multiply(G.clone().invert()).multiply(FLAT), R: PALM.R.clone().invert().multiply(G.clone().invert()).multiply(FLAT) };
+export const aimFromHand = (side, q, out) => out.copy(q).multiply(OFF[side]);
 
 export class Input {
   constructor(renderer, dom) {
@@ -31,7 +37,7 @@ export class Input {
     this.L.on = this.R.on = false;
     for (const s of frame.session.inputSources) {
       const side = s.handedness === 'left' ? 'L' : s.handedness === 'right' ? 'R' : null; if (!side || !s.gripSpace) continue; const h = this[side], g = frame.getPose(s.gripSpace, ref), a = frame.getPose(s.targetRaySpace, ref); if (!g) continue;
-      h.on = true; h.pos.copy(g.transform.position); const o = a || g; h.rayPos.copy(o.transform.position); h.rayQuat.copy(o.transform.orientation); h.quat.copy(h.rayQuat).multiply(FLAT).multiply(ROLL[side]);
+      h.on = true; h.pos.copy(g.transform.position); const o = a || g; h.rayPos.copy(o.transform.position); h.rayQuat.copy(o.transform.orientation); h.aim.copy(h.rayQuat).multiply(FLAT); h.quat.copy(g.transform.orientation).multiply(PALM[side]);
       const p = s.gamepad; h.gp = p; if (!p) continue; const v = (i) => p.buttons[i]?.value || 0;
       this.#edge(h, 'trigger', v(0) > (h.trigger ? 0.35 : 0.6)); this.#edge(h, 'grip', v(1) > (h.grip ? 0.3 : 0.55)); this.#edge(h, 'click', !!p.buttons[3]?.pressed); this.#edge(h, 'a', !!p.buttons[4]?.pressed); this.#edge(h, 'b', !!p.buttons[5]?.pressed); h.stick = [p.axes[2] || 0, p.axes[3] || 0];
     }

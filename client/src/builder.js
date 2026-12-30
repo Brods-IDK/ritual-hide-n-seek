@@ -14,11 +14,11 @@ export function rrect(u, w, d, r) {
   for (const [l, f] of seg) { if (s <= l) return f(s); s -= l; } return [-w + r, d];
 }
 export class Builder {
-  constructor() { this.b = {}; this.floor = 0; this.stack = [new THREE.Matrix4()]; }
+  constructor() { this.b = {}; this.sector = ''; this.coarse = 1; this.floor = 0; this.stack = [new THREE.Matrix4()]; }
   get m() { return this.stack[this.stack.length - 1]; }
   /** run f with a nested transform */
   at(x, y, z, ry, f, rx = 0, rz = 0) { const m = new THREE.Matrix4().compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(1, 1, 1)); this.stack.push(m.premultiply(this.m)); f(); this.stack.pop(); }
-  bucket(k) { if (this.floor) k += '@1'; return (this.b[k] ||= { p: [], n: [], c: [], u: [], i: [] }); }
+  bucket(k) { if (this.floor || this.sector) k += '@' + this.floor + (this.sector || ''); return (this.b[k] ||= { p: [], n: [], c: [], u: [], i: [] }); }
   /** raw triangles. p,n flat arrays; u flat or null for box projection; c [r,g,b] or per-vertex function */
   raw(mat, p, n, idx, u, c, { grain = 0 } = {}) {
     const b = this.bucket(mat), o = b.p.length / 3, m = this.m, s = 1 / (UVM[mat] || 1); _n.setFromMatrix4(m); const col = typeof c === 'function' ? null : rgb(c || [1, 1, 1]);
@@ -32,7 +32,7 @@ export class Builder {
   geo(mat, g, c, o = {}) { const m = new THREE.Matrix4().compose(_v.set(...(o.at || [0, 0, 0])), _q.setFromEuler(_e.set(...(o.rot || [0, 0, 0]))), _s.set(...(o.scale || [1, 1, 1]))); this.stack.push(m.premultiply(this.m)); const idx = g.index ? g.index.array : [...Array(g.attributes.position.count).keys()]; this.raw(mat, g.attributes.position.array, g.attributes.normal.array, idx, o.uv ? g.attributes.uv.array : null, c, o); this.stack.pop(); return this; }
   /** bevelled box centred at x,y,z. The bevel shades between the face normals, so edges catch light like real ones. */
   box(mat, w, h, d, x, y, z, c, o = {}) {
-    const r = Math.min(o.r ?? 0.006, w / 2.01, h / 2.01, d / 2.01), P = [], N = [], I = [], X = w / 2, Y = h / 2, Z = d / 2, cut = o.cut ?? 0.45, corner = {};
+    const r = Math.min(o.r ?? 0.006, w / 2.01, h / 2.01, d / 2.01), P = [], N = [], I = [], X = w / 2, Y = h / 2, Z = d / 2, cut = (o.cut ?? 0.45) * this.coarse, corner = {};
     const faces = [[0, 1, 2, 1], [0, 1, 2, -1], [2, 0, 1, 1], [2, 0, 1, -1], [1, 2, 0, 1], [1, 2, 0, -1]], H = [X, Y, Z];
     faces.forEach(([a, b, k, s]) => {
       const na = Math.max(1, Math.round((2 * H[a]) / cut)), nb = Math.max(1, Math.round((2 * H[b]) / cut)), o0 = P.length / 3;

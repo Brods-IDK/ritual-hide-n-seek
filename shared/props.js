@@ -5,6 +5,9 @@
 // hide.view = shape of the gap the player peeks through
 const solid = (w, h, d) => [[0, h / 2, 0, w, h, d]];
 
+// a round tub, boxed in as an octagon
+const BASIN = [[0, 0.06, 0, 2.1, 0.12, 2.1], [0, 0.25, 1.33, 1.3, 0.5, 0.24], [0, 0.25, -1.33, 1.3, 0.5, 0.24], [1.33, 0.25, 0, 0.24, 0.5, 1.3], [-1.33, 0.25, 0, 0.24, 0.5, 1.3], ...[-1, 1].flatMap((a) => [-1, 1].map((b) => [a * 0.9, 0.25, b * 0.9, 0.42, 0.5, 0.42]))];
+
 export const PROPS = {
   // ---- hiding places ----
   wardrobe: { label: 'Wardrobe', boxes: solid(1.2, 1.95, 0.6), hide: { p: [0, 0.95, 0.36], view: 'slats' } },
@@ -49,6 +52,16 @@ export const PROPS = {
   tvtable: { boxes: solid(1.5, 0.42, 0.62) },
   cabinetglass: { boxes: solid(1.5, 1.0, 0.4) },
   altar: { boxes: solid(0.8, 1.3, 0.45) },
+
+  // ---- the mansion and the graveyard ----
+  goldbath: { boxes: BASIN }, fountain: { boxes: [...BASIN, [0, 0.95, 0, 0.42, 1.9, 0.42], [0, 1.12, 0, 1.0, 0.14, 1.0]] },
+  pillar: { boxes: solid(0.5, 3.7, 0.5) }, chandelier: { boxes: [[0, 0, 0, 1.7, 0.18, 1.7]] },
+  longtable: { boxes: [[0, 0.7, 0, 4.2, 0.08, 1.2], [-1.6, 0.33, 0, 0.14, 0.66, 0.9], [1.6, 0.33, 0, 0.14, 0.66, 0.9]] },
+  tallcase: { boxes: solid(2.0, 2.9, 0.42) }, fireplace: { boxes: [[0, 0.65, 0, 2.0, 1.3, 0.5], [0, 2.5, -0.07, 1.3, 2.4, 0.34]] }, armor: { boxes: solid(0.66, 1.62, 0.55) },
+  grave: { boxes: [[0, 0.08, 0, 0.6, 0.16, 0.6], [0, 0.42, 0, 0.27, 0.56, 0.27]] }, gravebig: { boxes: [[0, 0.14, 0, 1.15, 0.28, 1.15], [0, 0.42, 0, 0.7, 0.28, 0.7], [0, 0.95, 0, 0.38, 0.8, 0.38]] }, slab: { boxes: [[0, 0.33, 0, 0.5, 0.66, 0.13]] },
+  jizo: { boxes: solid(0.28, 0.62, 0.26) }, ishidoro: { boxes: [[0, 0.5, 0, 0.3, 1.0, 0.3], [0, 1.3, 0, 0.62, 0.6, 0.62]] },
+  deadtree: { boxes: [[0, 1.7, 0, 0.34, 3.4, 0.34], [0.72, 2.35, 0, 1.2, 0.17, 0.17], [-0.66, 2.85, 0, 1.05, 0.15, 0.15], [0, 2.05, 0.62, 0.15, 0.15, 1.0], [0, 3.05, -0.55, 0.14, 0.14, 0.9]] },
+  torii: { boxes: [[-1.35, 1.5, 0, 0.26, 3.0, 0.26], [1.35, 1.5, 0, 0.26, 3.0, 0.26], [0, 3.05, 0, 3.7, 0.22, 0.32], [0, 2.5, 0, 3.1, 0.18, 0.18]] },
 };
 for (const p of Object.values(PROPS)) if (p.hide && !p.hide.stand) {
   let front = 0.3; for (const b of p.boxes) front = Math.max(front, b[2] + b[5] / 2);

@@ -5,19 +5,20 @@ export class Hud {
   constructor(camera) {
     this.cam = camera; this.g = new THREE.Group(); camera.add(this.g);
     const pane = (w, h, sw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(sw, (sw * h) / w), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false })); m.renderOrder = 50; return { c, x: c.getContext('2d'), t, m, sig: '' }; };
-    this.main = pane(1024, 640, 0.78); this.msg = pane(1024, 150, 0.86); this.g.add(this.main.m); camera.add(this.msg.m); this.msg.m.position.set(0, -0.12, -1.0); this.msg.m.visible = false; this.main.m.visible = false; this.toastT = 0;
+    this.main = pane(1024, 640, 0.78); this.msg = pane(1024, 150, 0.86); this.g.add(this.main.m); camera.add(this.msg.m); this.msg.m.position.set(0, -0.12, -1.0); this.msg.m.visible = false; this.main.m.visible = false; this.toastT = 0; this.H = 640;
     this.fadeM = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshBasicMaterial({ color: 0, side: THREE.BackSide, transparent: true, opacity: 1, depthTest: false, depthWrite: false, fog: false })); this.fadeM.renderOrder = 100; camera.add(this.fadeM); this.fade = 1; this.fadeTo = 0; this.fadeRate = 2;
     this.shrouds = {}; this.shroud = null; this.sway = new THREE.Vector2(); this.lastQ = new THREE.Quaternion();
   }
   toast(t, s = 3.5, c = '#fff') { const { x, m, t: tx } = this.msg; x.clearRect(0, 0, 1024, 150); let z = 56; x.font = `${z}px "DotGothic16", monospace`; while (x.measureText(t).width > 980 && z > 26) x.font = `${(z -= 2)}px "DotGothic16", monospace`; x.textAlign = 'center'; x.textBaseline = 'middle'; const w = x.measureText(t).width + 50; x.fillStyle = 'rgba(5,6,16,.82)'; x.fillRect(512 - w / 2, 30, w, 90); x.fillStyle = c; x.fillText(t, 512, 77); tx.needsUpdate = true; m.visible = true; this.toastT = s; }
-  /** s: { step 1..8, big, timer, note, warn, arrow } or null to hide */
+  /** s: { step 1..8, big, timer, note, warn, arrow, list } or null to hide */
   steps(s) {
     const P = this.main; P.m.visible = !!s; if (!s) return; const sig = JSON.stringify(s); if (sig === P.sig) return; P.sig = sig; const { x } = P, F = (z) => { x.font = `${z}px "DotGothic16", monospace`; }; x.clearRect(0, 0, 1024, 640); x.textBaseline = 'middle';
-    const H = s.big ? 640 : 268; x.fillStyle = 'rgba(6,8,22,.8)'; x.fillRect(0, 0, 1024, H); x.fillStyle = s.warn ? '#c01c24' : '#0b1f8f'; x.fillRect(0, 0, 1024, 108); x.fillStyle = '#fff'; x.textAlign = 'left'; F(54); x.fillText(s.title, 26, 56); if (s.timer) { x.textAlign = 'right'; F(88); x.fillStyle = s.warn ? '#fff' : '#ffe14d'; x.fillText(s.timer, 1000, 58); }
+    const list = s.list || STEPS.map((q) => q[0]), H = this.H = s.big ? 280 + 45 * list.length : 268; x.fillStyle = 'rgba(6,8,22,.8)'; x.fillRect(0, 0, 1024, H); x.fillStyle = s.warn ? '#c01c24' : '#0b1f8f'; x.fillRect(0, 0, 1024, 108); x.fillStyle = '#fff'; x.textAlign = 'left'; F(54); x.fillText(s.title, 26, 56); if (s.timer) { x.textAlign = 'right'; F(88); x.fillStyle = s.warn ? '#fff' : '#ffe14d'; x.fillText(s.timer, 1000, 58); }
     x.textAlign = 'left'; F(44); x.fillStyle = '#ffe14d'; const words = s.note.split(' '); let l = '', y = 148; for (const w of words) { if (x.measureText(l + w).width > 970) { x.fillText(l, 26, y); l = ''; y += 50; } l += w + ' '; } x.fillText(l, 26, y);
     if (s.arrow !== undefined && s.arrow !== null) { x.save(); x.translate(955, 215); x.rotate(-s.arrow); x.fillStyle = '#6df0ff'; x.beginPath(); x.moveTo(0, -38); x.lineTo(27, 28); x.lineTo(0, 12); x.lineTo(-27, 28); x.fill(); x.restore(); }
-    if (s.big) STEPS.forEach(([t], i) => { const n = i + 1, yy = 272 + i * 45, d = n < s.step, on = n === s.step; if (on) { x.fillStyle = 'rgba(255,225,77,.18)'; x.fillRect(12, yy - 22, 1000, 44); } F(37); x.fillStyle = d ? '#5fae7c' : on ? '#fff' : '#7f8bc4'; x.fillText(d ? '✓' : String(n), 30, yy); x.fillText(t, 84, yy); if (d) { x.fillRect(84, yy, x.measureText(t).width, 3); } }); P.t.needsUpdate = true;
+    if (s.big) list.forEach((t, i) => { const n = i + 1, yy = 272 + i * 45, d = n < s.step, on = n === s.step; if (on) { x.fillStyle = 'rgba(255,225,77,.18)'; x.fillRect(12, yy - 22, 1000, 44); } F(37); x.fillStyle = d ? '#5fae7c' : on ? '#fff' : '#7f8bc4'; x.fillText(d ? '✓' : String(n), 30, yy); x.fillText(t, 84, yy); if (d) { x.fillRect(84, yy, x.measureText(t).width, 3); } }); P.t.needsUpdate = true;
   }
+  tint(c = 0) { this.fadeM.material.color.set(c); }
   fadeOut(rate = 2.5) { this.fadeTo = 1; this.fadeRate = rate; } fadeIn(rate = 1.6) { this.fadeTo = 0; this.fadeRate = rate; }
   /** peephole around the player's head; null to remove */
   hide(view, pos, yaw, parent) {
@@ -30,6 +31,6 @@ export class Hud {
   }
   update(dt, vr) {
     this.fade += Math.sign(this.fadeTo - this.fade) * Math.min(Math.abs(this.fadeTo - this.fade), dt * this.fadeRate); this.fadeM.material.opacity = this.fade; this.fadeM.visible = this.fade > 0.003; if (this.toastT > 0 && (this.toastT -= dt) <= 0) this.msg.m.visible = false; this.msg.m.material.opacity = Math.min(1, this.toastT * 2);
-    if (vr) { this.main.m.scale.setScalar(0.9); this.main.m.position.set(-0.4, -0.5, -1); this.main.m.rotation.set(-0.42, 0.34, 0.06); this.msg.m.position.set(0, -0.1, -1); } else { const a = this.cam.aspect, h = Math.tan((this.cam.fov * Math.PI) / 360), k = Math.min(1.12, a * 0.66); this.main.m.scale.setScalar(k); this.main.m.rotation.set(0, 0, 0); this.main.m.position.set(-h * a + 0.39 * k + 0.02, h - 0.244 * k - 0.02, -1); this.msg.m.position.set(0, -h + 0.2, -1); this.msg.m.scale.setScalar(Math.min(1, a * 1.2)); }
+    if (vr) { const k = 0.66; this.main.m.scale.setScalar(k); this.main.m.position.set(-0.5, -((640 - this.H) / 2) * (0.78 / 1024) * k, -0.94); this.main.m.rotation.set(0, 0.48, 0); this.msg.m.position.set(0, -0.2, -1); } else { const a = this.cam.aspect, h = Math.tan((this.cam.fov * Math.PI) / 360), k = Math.min(1.12, a * 0.66); this.main.m.scale.setScalar(k); this.main.m.rotation.set(0, 0, 0); this.main.m.position.set(-h * a + 0.39 * k + 0.02, h - 0.244 * k - 0.02, -1); this.msg.m.position.set(0, -h + 0.2, -1); this.msg.m.scale.setScalar(Math.min(1, a * 1.2)); }
   }
 }

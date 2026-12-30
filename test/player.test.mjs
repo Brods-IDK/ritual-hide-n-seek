@@ -6,7 +6,7 @@ import { Player } from '../client/src/player.js';
 import { mapWorld } from '../shared/match.js';
 
 function vrRig(boxes, x, z, yaw = 0) {
-  const hand = () => ({ on: true, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), rayPos: new THREE.Vector3(), rayQuat: new THREE.Quaternion(), stick: [0, 0] });
+  const hand = () => ({ on: true, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), aim: new THREE.Quaternion(), rayPos: new THREE.Vector3(), rayQuat: new THREE.Quaternion(), stick: [0, 0] });
   const input = { vr: true, L: hand(), R: hand(), head: { pos: new THREE.Vector3(0, 1.2, 0), quat: new THREE.Quaternion() }, look: { yaw: 0, pitch: 0 }, keys: new Set(), haptic() {} };
   input.L.pos.set(-0.2, 0.9, -0.2); input.R.pos.set(0.2, 0.9, -0.2);
   const p = new Player(input); p.col = new Collision(boxes); p.spawn(x, 0.9, z, yaw); return { p, input };
@@ -40,4 +40,13 @@ test('nobody can get out of any map by flailing', () => {
 });
 test('desktop walking climbs the stairs and is stopped by walls', () => {
   const { w } = mapWorld('house'), { p, input } = vrRig(w.boxes, 4.4, 7.05, -Math.PI / 2); input.vr = false; input.head.pos.set(0, 0.62, 0); p.spawn(4.4, 0, 7.05, -Math.PI / 2); input.keys.add('KeyW'); for (let i = 0; i < 72 * 2.6; i++) p.update(1 / 72); assert.ok(p.rig.position.y > 2.6, 'height ' + p.rig.position.y); for (let i = 0; i < 400; i++) p.update(1 / 72); assert.ok(p.head.pos.x < 13);
+});
+test('the giant Oni of Go Seek swings along like a player, only bigger', () => {
+  const { w } = mapWorld('mansion'), { p, input } = vrRig(w.boxes, 14, 14); p.form({ scale: 1.75 }); p.spawn(14, 0, 14, 0); for (const h of [input.L, input.R]) h.pos.y = 1.1; for (let i = 0; i < 200; i++) p.update(1 / 72); assert.ok(p.head.pos.y > 0.85 && p.head.pos.y < 1.2, 'eye height ' + p.head.pos.y); const z = p.head.pos.z;
+  for (let i = 0; i < 72 * 2; i++) { swing(input, i / 72); p.update(1 / 72); } assert.ok(Math.hypot(p.head.pos.x - 14, p.head.pos.z - z) > 1.5, 'moved ' + (p.head.pos.z - z)); assert.ok(p.head.pos.y > 0.4 && p.head.pos.y < 3);
+});
+test("the Oni of Ritual n' Seek walks with the left stick, upright, and does not pass walls", () => {
+  const { w } = mapWorld('home'), { p, input } = vrRig(w.boxes, 7.6, 5.35); p.form({ tall: 1.56, speed: 2.35 }); p.spawn(7.6, 0, 5.35, 0); for (let i = 0; i < 30; i++) p.update(1 / 72); assert.ok(Math.abs(p.head.pos.y - 1.56) < 0.03, 'eye height ' + p.head.pos.y);
+  const x = p.head.pos.x; input.L.stick = [1, 0]; for (let i = 0; i < 72; i++) p.update(1 / 72); assert.ok(p.head.pos.x - x > 1.2, 'moved ' + (p.head.pos.x - x)); for (let i = 0; i < 72 * 8; i++) p.update(1 / 72); const R = w.rooms.map((r) => r.r[2]); assert.ok(p.head.pos.x < Math.max(...R)); assert.ok(Math.abs(p.head.pos.y - 1.56) < 0.5);
+  input.L.stick = [0, 0]; p.form(); p.spawn(7.6, 0, 5.35, 0); for (let i = 0; i < 300; i++) p.update(1 / 72); assert.ok(p.head.pos.y < 0.75, 'back to monkey size ' + p.head.pos.y);
 });

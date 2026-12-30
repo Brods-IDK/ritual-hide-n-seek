@@ -39,9 +39,18 @@ export const CATALOG = {
     { id: 'panda', name: 'Panda', price: 350 },
     { id: 'fox', name: 'Fox', price: 500 },
   ],
+  // what you look like when you are the Oni (and what hunts your queue when you host a regular game)
+  oni: [
+    { id: 'akaoni', name: 'Red Oni', price: 0 },
+    { id: 'ghoul', name: 'Ghoul', price: 300 },
+    { id: 'yurei', name: 'Yurei', price: 450 },
+    { id: 'banshee', name: 'Banshee', price: 600 },
+    { id: 'wraith', name: 'Wraith', price: 800 },
+    { id: 'gasha', name: 'Gashadokuro', price: 1000 },
+  ],
 };
-export const CATEGORY_NAMES = { wear: 'MACAQUE', glass: 'SALT WATER GLASS', tv: 'BOX TV', knife: 'RITUAL KNIFE', plush: 'STUFFED ANIMAL' };
-export const DEFAULT_COSMETICS = { wear: 'none', glass: 'tumbler', tv: 'walnut', knife: 'santoku', plush: 'rabbit' };
+export const CATEGORY_NAMES = { wear: 'MACAQUE', glass: 'SALT WATER GLASS', tv: 'BOX TV', knife: 'RITUAL KNIFE', plush: 'STUFFED ANIMAL', oni: 'YOUR ONI' };
+export const DEFAULT_COSMETICS = { wear: 'none', glass: 'tumbler', tv: 'walnut', knife: 'santoku', plush: 'rabbit', oni: 'akaoni' };
 export const START_YEN = 300;
 
 export function cleanCosmetics(c) {

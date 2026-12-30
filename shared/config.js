@@ -7,7 +7,7 @@ export const DIFFICULTIES = [
 ];
 export const TIMES = [120, 150, 180, 210, 240];
 export const MAX_PLAYERS = 6;
-export const LOBBY_CAP = 12;
+export const LOBBY_CAP = 15;
 export const QUEUE_COUNTDOWN = 15;
 export const PREP_TIME = 60;
 export const CUT1_TIME = 13;
@@ -15,5 +15,15 @@ export const CUT2_TIME = 10;
 export const RETURN_LIMIT = 120;   // stragglers cannot hold the group hostage forever
 export const RITUAL_LIMIT = 180;   // same for steps 1 to 3
 export const HIDE_REACH = 2.2;     // how close a hand must be for a hiding spot to light up
+// Be The Oni
+export const ONI = {
+  MIN: 2, MODE_VOTE: 30, MAP_VOTE: 20, START: 5,      // voting, in seconds
+  HUNT: 150, GO_HUNT: 210, HEADSTART: 7.5,            // Ritual n' Seek 2:30, Ritual n' Go Seek 3:30
+  BEAM_AT: 6, BEAM_LEN: 4,                            // when the plush spits its beam, and for how long
+  GATHER: 15,                                          // Go Seek waits this long at most for slow devices to load the map
+  CUT1: 17, GO_CUT: 10.2, SEARCH: 1.6, HOLD: 9, SCALE: 1.75,
+};
+/** seconds between two searches of a hiding place: 25 with two players, one less for each extra player, 12 with a full lobby */
+export const checkCooldown = (players) => Math.max(12, 25 - Math.max(0, players - 2));
 export const TICK = 1 / 20;
 export const fmtTime = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

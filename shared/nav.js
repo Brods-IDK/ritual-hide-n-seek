@@ -1,5 +1,4 @@
 // Grid A* for the Oni. One grid per floor, joined by the stairs.
-import { FLOOR_H } from './maps.js';
 const C = 0.125, R = 0.24;
 
 export class Nav {
@@ -13,16 +12,16 @@ export class Nav {
     for (let f = 0; f < this.F; f++) this.#raster(f);
     this.links = [];
     for (const s of world.stairs) {
-      const z = (s.z0 + s.z1) / 2, a = this.cell(s.x0 - 0.35, 0, z), b = this.cell(s.x1 + 0.35, 1, z);
-      const len = Math.hypot(s.x1 - s.x0 + 0.7, FLOOR_H) / C;
+      const z = (s.z0 + s.z1) / 2, a = this.cell(s.x0 - 0.35, s.f, z), b = this.cell(s.x1 + 0.35, s.f + 1, z);
+      const len = Math.hypot(s.x1 - s.x0 + 0.7, world.H) / C;
       this.links.push([a, b, len], [b, a, len]);
     }
     this.g = new Float32Array(this.n * this.F); this.from = new Int32Array(this.n * this.F);
   }
   #raster(f) {
-    const y = f * FLOOR_H, o = f * this.n, { W, H } = this;
+    const y = f * this.w.H, o = f * this.n, { W, H } = this;
     const obs = this.w.boxes.filter((b) => b.y1 > y + 0.1 && b.y0 < y + 1.8 && b.tag !== 'floor' && b.tag !== 'ceil');
-    if (f === 1) for (const s of this.w.stairs) obs.push({ x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1 });
+    for (const s of this.w.stairs) if (s.f === f - 1) obs.push({ x0: s.x0, x1: s.x1, z0: s.z0, z1: s.z1 });
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const x = this.x0 + (i + 0.5) * C, z = this.z0 + (j + 0.5) * C;
       if (!this.w.rooms.some((r) => r.f === f && x > r.r[0] && x < r.r[2] && z > r.r[1] && z < r.r[3])) continue;
@@ -32,8 +31,8 @@ export class Nav {
     }
   }
   cell(x, f, z) { return f * this.n + Math.min(this.H - 1, Math.max(0, Math.floor((z - this.z0) / C))) * this.W + Math.min(this.W - 1, Math.max(0, Math.floor((x - this.x0) / C))); }
-  point(c) { const f = Math.floor(c / this.n), k = c % this.n; return [this.x0 + ((k % this.W) + 0.5) * C, f * FLOOR_H, this.z0 + (Math.floor(k / this.W) + 0.5) * C]; }
-  floorOf(y) { return this.F > 1 && y > FLOOR_H / 2 ? 1 : 0; }
+  point(c) { const f = Math.floor(c / this.n), k = c % this.n; return [this.x0 + ((k % this.W) + 0.5) * C, f * this.w.H, this.z0 + (Math.floor(k / this.W) + 0.5) * C]; }
+  floorOf(y) { return Math.min(this.F - 1, Math.max(0, Math.floor(y / this.w.H + 0.5))); }
   /** nearest walkable cell to a point */
   snap(x, y, z) {
     const f = this.floorOf(y), c = this.cell(x, f, z); if (this.cost[c] < Infinity) return c;

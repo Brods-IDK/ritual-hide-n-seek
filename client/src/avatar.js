@@ -1,7 +1,7 @@
 // The macaque. One rig is used for you, for other players, and for the mannequin in the cosmetics room.
 import * as THREE from 'three';
 import { GEO } from './models.js';
-import { tinted } from './materials.js';
+import { tinted, seeThrough } from './materials.js';
 import { MONKEY as M } from '../../shared/rig.js';
 import { makePlush, makeTV, makeWear, makeRemote, makeVHS, makeTorch, makeKnife, makeGlass, offScreen } from './items.js';
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), _a = V(), _b = V(), _c = V(), _d = V(), _q = Q(), _r = Q(), _m = new THREE.Matrix4(), _x = V(), _y = V(), _z = V();
@@ -19,6 +19,7 @@ export class Avatar {
     const names = ['chest', 'armL', 'foreL', 'armR', 'foreR', 'legL', 'legR'], sh = M.shoulder; this.bind = { chest: [0, -0.3, 0.065], armL: [-sh[0], sh[1], sh[2]], foreL: [-sh[0] - M.upper, sh[1], sh[2]], armR: [sh[0], sh[1], sh[2]], foreR: [sh[0] + M.upper, sh[1], sh[2]], legL: [-M.hip[0], M.hip[1], M.hip[2]], legR: [M.hip[0], M.hip[1], M.hip[2]] };
     this.bones = {}; const list = names.map((n) => { const b = new THREE.Bone(); b.position.set(...this.bind[n]); this.bones[n] = b; return b; }); this.body = new THREE.SkinnedMesh(GEO.body, this.fur); this.body.castShadow = true; this.body.frustumCulled = false; this.frame = new THREE.Group(); this.frame.add(...list, this.body); this.root.add(this.frame); this.frame.updateMatrixWorld(true); this.body.bind(new THREE.Skeleton(list), new THREE.Matrix4()); this.body.bindMode = 'attached';
     this.hands = {}; for (const s of ['L', 'R']) { const g = new THREE.Group(), o = mesh('hand' + s), f = mesh('fist' + s); f.visible = false; g.add(o, f); g.userData = { o, f }; this.hands[s] = g; this.root.add(g); }
+    this.grips = { L: new THREE.Group(), R: new THREE.Group() }; this.root.add(this.grips.L, this.grips.R);
     this.hip = { plush: new THREE.Group(), tv: new THREE.Group(), torch: new THREE.Group() }; this.frame.add(this.hip.plush, this.hip.tv, this.hip.torch); this.hip.plush.position.set(-0.165, -0.55, 0.06); this.hip.plush.rotation.set(0.1, 0.9, 0.1); this.hip.plush.scale.setScalar(0.7); this.hip.tv.position.set(0.19, -0.53, 0.07); this.hip.tv.rotation.set(0, Math.PI / 2, -0.08); this.hip.tv.scale.setScalar(0.62); this.hip.torch.position.set(0.075, -0.2, -0.045);
     const torch = makeTorch(); this.hip.torch.add(torch); this.hip.torch.visible = false; this.wear = new THREE.Group(); this.root.add(this.wear);
     if (!self) { this.tag = tagSprite(); this.root.add(this.tag); }
@@ -30,9 +31,16 @@ export class Avatar {
     if (cos && JSON.stringify(cos) !== this.csig) { this.csig = JSON.stringify(cos); this.cos = cos; this.wear.clear(); const w = makeWear(cos.wear); this.wear.add(w); this.neckWear = cos.wear === 'scarf'; if (this.self && !this.neckWear) w.traverse((o) => o.layers.set(5)); this.hip.plush.clear(); this.hip.plush.add(makePlush(cos.plush)); this.hip.tv.clear(); this.hip.tv.add(makeTV(cos.tv, 0.24, offScreen()).group); for (const s of ['L', 'R']) { const k = this.held[s]; this.held[s] = 'none'; this.hold(s, k); } }
   }
   hold(side, kind) {
-    if (this.held[side] === kind) return; this.held[side] = kind; if (this.heldObj[side]) this.hands[side].remove(this.heldObj[side]); this.heldObj[side] = null; if (kind === 'none') return;
-    const o = { remote: makeRemote, vhs: makeVHS, torch: makeTorch, plush: () => makePlush(this.cos.plush), tv: () => makeTV(this.cos.tv, 0.24, offScreen()).group, knife: () => makeKnife(this.cos.knife), glass: () => makeGlass(this.cos.glass) }[kind](), g = new THREE.Group(), [p, r, s] = GRIP[kind]; g.add(o); g.position.set(...p); g.rotation.set(...r); g.scale.setScalar(s); this.heldObj[side] = g; this.hands[side].add(g);
+    if (this.held[side] === kind) return; this.held[side] = kind; if (this.heldObj[side]) this.grips[side].remove(this.heldObj[side]); this.heldObj[side] = null; if (kind === 'none') return;
+    const o = { remote: makeRemote, vhs: makeVHS, torch: makeTorch, plush: () => makePlush(this.cos.plush), tv: () => makeTV(this.cos.tv, 0.24, offScreen()).group, knife: () => makeKnife(this.cos.knife), glass: () => makeGlass(this.cos.glass) }[kind](), g = new THREE.Group(), [p, r, s] = GRIP[kind]; g.add(o); g.position.set(...p); g.rotation.set(...r); g.scale.setScalar(s); this.heldObj[side] = g; this.grips[side].add(g);
   }
+  /** glowing shape that shows through walls */
+  highlight(on) {
+    if (!!this.glow === !!on) return; if (!on) { for (const o of this.glow) o.removeFromParent(); this.glow = null; return; } const l = this.glow = [], add = (g, to) => { const o = new THREE.Mesh(GEO[g], seeThrough); o.renderOrder = 8; to.add(o); l.push(o); }; add('head', this.head); for (const s of ['L', 'R']) { add('hand' + s, this.hands[s].userData.o); add('fist' + s, this.hands[s].userData.f); }
+    const b = new THREE.SkinnedMesh(GEO.body, seeThrough); b.frustumCulled = false; b.renderOrder = 8; b.bind(this.body.skeleton, this.body.bindMatrix); b.bindMode = 'attached'; this.frame.add(b); l.push(b);
+  }
+  /** crowds: only nearby bodies cast shadows and carry small details */
+  detail(near) { if (near === this.near) return; this.near = near; this.root.traverse((o) => { if (o.isMesh && o.material !== seeThrough) o.castShadow = near; }); }
   /** head and hands in world space */
   pose(hp, hq, L, R, dt) {
     this.time += dt; this.head.position.copy(hp); this.head.quaternion.copy(hq);
@@ -43,7 +51,7 @@ export class Avatar {
     this.wear.position.copy(this.neckWear ? this.frame.position : hp); this.wear.quaternion.copy(this.neckWear ? _q : hq);
     _r.copy(_q).invert();
     for (const [s, h, sg] of [['L', L, -1], ['R', R, 1]]) {
-      const g = this.hands[s]; g.position.copy(h.pos); g.quaternion.copy(h.quat); const fist = this.held[s] !== 'none' || h.fist; g.userData.f.visible = fist; g.userData.o.visible = !fist;
+      const g = this.hands[s]; g.position.copy(h.pos); g.quaternion.copy(h.quat); const e = h.hold || h; this.grips[s].position.copy(e.pos); this.grips[s].quaternion.copy(e.quat); const fist = this.held[s] !== 'none' || !!h.fist; g.userData.f.visible = fist; g.userData.o.visible = !fist;
       // two-bone reach in body space; arms stretch when the real arm is longer
       const S = _a.set(...this.bind['arm' + s]), T = _b.set(0, 0, 0.025).applyQuaternion(h.quat).add(h.pos).sub(this.frame.position).applyQuaternion(_r), D = _c.copy(T).sub(S); let d = D.length() || 0.001; D.divideScalar(d); const U = M.upper, F = M.fore, k = Math.max(1, d / ((U + F) * 0.985)), u = U * k, f = F * k; d = Math.max(d, 0.08);
       const x = Math.min(u, Math.max(-u, (d * d + u * u - f * f) / (2 * d))), y = Math.sqrt(Math.max(0, u * u - x * x)), pole = _d.set(sg * 0.55, -0.25, 0.8); pole.addScaledVector(D, -pole.dot(D)).normalize();
