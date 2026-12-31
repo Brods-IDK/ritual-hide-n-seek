@@ -9,6 +9,11 @@ export const CATALOG = {
     { id: 'kasa', name: 'Straw Kasa', price: 350 },
     { id: 'kitsune', name: 'Kitsune Mask', price: 500 },
     { id: 'kabuto', name: 'Kabuto Helm', price: 900 },
+    { id: 'beanie', name: 'Knit Beanie', price: 180 },
+    { id: 'headphones', name: 'Headphones', price: 280 },
+    { id: 'flowers', name: 'Flower Crown', price: 320 },
+    { id: 'tengu', name: 'Tengu Mask', price: 700 },
+    { id: 'crown', name: 'Gold Crown', price: 1200 },
   ],
   glass: [
     { id: 'tumbler', name: 'Plain Tumbler', price: 0 },
@@ -16,6 +21,11 @@ export const CATALOG = {
     { id: 'kiriko', name: 'Edo Kiriko', price: 300 },
     { id: 'ramune', name: 'Ramune Bottle', price: 350 },
     { id: 'chawan', name: 'Kintsugi Bowl', price: 600 },
+    { id: 'yunomi', name: 'Tea Cup', price: 160 },
+    { id: 'masu', name: 'Cedar Box', price: 240 },
+    { id: 'jokki', name: 'Beer Mug', price: 320 },
+    { id: 'goblet', name: 'Silver Goblet', price: 550 },
+    { id: 'skull', name: 'Skull Cup', price: 850 },
   ],
   tv: [
     { id: 'walnut', name: 'Walnut Set', price: 0 },
@@ -23,6 +33,11 @@ export const CATALOG = {
     { id: 'red', name: 'Red Pop', price: 250 },
     { id: 'clear', name: 'Clear Shell', price: 450 },
     { id: 'gold', name: 'Gold Lacquer', price: 800 },
+    { id: 'sakura', name: 'Sakura Pink', price: 220 },
+    { id: 'bamboo', name: 'Bamboo Weave', price: 350 },
+    { id: 'hazard', name: 'Hazard Stripe', price: 480 },
+    { id: 'jade', name: 'Jade', price: 700 },
+    { id: 'chrome', name: 'Chrome', price: 950 },
   ],
   knife: [
     { id: 'santoku', name: 'Kitchen Knife', price: 0 },
@@ -30,6 +45,11 @@ export const CATALOG = {
     { id: 'tanto', name: 'Tanto', price: 400 },
     { id: 'bone', name: 'Bone Dagger', price: 500 },
     { id: 'obsidian', name: 'Obsidian Shard', price: 750 },
+    { id: 'shears', name: 'Sewing Shears', price: 220 },
+    { id: 'cleaver', name: 'Cleaver', price: 300 },
+    { id: 'kunai', name: 'Kunai', price: 360 },
+    { id: 'kama', name: 'Kama Sickle', price: 480 },
+    { id: 'crystal', name: 'Blood Crystal', price: 1000 },
   ],
   plush: [
     { id: 'rabbit', name: 'Rabbit', price: 0 },
@@ -38,6 +58,20 @@ export const CATALOG = {
     { id: 'frog', name: 'Frog', price: 250 },
     { id: 'panda', name: 'Panda', price: 350 },
     { id: 'fox', name: 'Fox', price: 500 },
+    { id: 'pig', name: 'Pig', price: 150 },
+    { id: 'penguin', name: 'Penguin', price: 280 },
+    { id: 'tanuki', name: 'Tanuki', price: 400 },
+    { id: 'axolotl', name: 'Axolotl', price: 600 },
+    { id: 'dragon', name: 'Dragon', price: 850 },
+  ],
+  remote: [
+    { id: 'classic', name: 'Black Remote', price: 0 },
+    { id: 'silver', name: 'Silver Slim', price: 120 },
+    { id: 'clicker', name: 'Red Clicker', price: 200 },
+    { id: 'walnut', name: 'Walnut', price: 280 },
+    { id: 'clear', name: 'Clear Shell', price: 420 },
+    { id: 'bone', name: 'Bone', price: 600 },
+    { id: 'gold', name: 'Gold Dragon', price: 900 },
   ],
   // regular mode only: what the Oni looks like on YOUR screen
   oni: [
@@ -63,8 +97,8 @@ export const MONSTERS = [
   { id: 'yokai', name: 'Yokai', price: 1250, needs: 'silbon', power: 'TRANSFORM', cool: 0, mask: true, text: ['NOBODY KNOWS IT IS YOU.', 'TRANSFORM WHEN YOU LIKE.', 'THERE IS NO WAY BACK.'] },
 ];
 export const monster = (id) => MONSTERS.find((m) => m.id === id) || MONSTERS[0];
-export const CATEGORY_NAMES = { wear: 'MACAQUE', glass: 'SALT WATER GLASS', tv: 'BOX TV', knife: 'RITUAL KNIFE', plush: 'STUFFED ANIMAL', oni: 'REGULAR ONI' };
-export const DEFAULT_COSMETICS = { wear: 'none', glass: 'tumbler', tv: 'walnut', knife: 'santoku', plush: 'rabbit', oni: 'akaoni', monster: 'akaoni' };
+export const CATEGORY_NAMES = { wear: 'MACAQUE', glass: 'SALT WATER GLASS', tv: 'BOX TV', knife: 'RITUAL KNIFE', plush: 'STUFFED ANIMAL', remote: 'TV REMOTE', oni: 'REGULAR ONI' };
+export const DEFAULT_COSMETICS = { wear: 'none', glass: 'tumbler', tv: 'walnut', knife: 'santoku', plush: 'rabbit', remote: 'classic', oni: 'akaoni', monster: 'akaoni' };
 export const START_YEN = 300;
 
 export function cleanCosmetics(c) {

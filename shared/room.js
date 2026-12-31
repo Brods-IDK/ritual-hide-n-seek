@@ -1,17 +1,20 @@
 // A lobby room: the players in it, the three queues (or, in Be The Oni, the vote), and any matches started from it.
 import { MAP_LIST } from './maps.js';
-import { lobbyOf } from './onimaps.js';
+import { lobbyOf } from './places.js';
 import { Match } from './match.js';
 import { OniMatch } from './onimatch.js';
+import { SurvivalMatch } from './survmatch.js';
+import { SIZES, SURV, SURV_DIFFS, SURV_MAPS } from './survival.js';
+import { cleanMode } from './modes.js';
 import { Vote } from './vote.js';
 import { DIFFICULTIES, MAX_PLAYERS, QUEUE_COUNTDOWN, TIMES } from './config.js';
 import { cleanColor, cleanCosmetics, cleanName } from './catalog.js';
 
 const fin = (a, n) => Array.isArray(a) && a.length === n && a.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 5e3);
-const freshQueue = (id) => ({ id, host: null, map: null, diff: 1, max: MAX_PLAYERS, time: 180, ready: false, left: QUEUE_COUNTDOWN, members: [], waiting: 0 });
+const freshQueue = (id, mode) => (mode === 'survival' ? { id, host: null, map: null, diff: 0, max: SURV.MAX, prep: 90, size: 'big', ready: false, left: QUEUE_COUNTDOWN, members: [], waiting: 0 } : { id, host: null, map: null, diff: 1, max: MAX_PLAYERS, time: 180, ready: false, left: QUEUE_COUNTDOWN, members: [], waiting: 0 });
 
 export class Room {
-  constructor(code, send, mode = 'regular') { this.code = code; this.mode = mode === 'oni' ? 'oni' : 'regular'; const L = this.lobby = lobbyOf(this.mode); this.vote = this.mode === 'oni' ? new Vote() : null; this.vsig = ''; this.lastOni = null;  this.send = send; this.players = new Map(); this.queues = L.queues.map((q) => freshQueue(q.id)); this.matches = new Set(); this.mid = 0; this.qsig = ''; }
+  constructor(code, send, mode = 'regular') { this.code = code; this.mode = cleanMode(mode); const L = this.lobby = lobbyOf(this.mode); this.vote = this.mode === 'oni' ? new Vote() : null; this.vsig = ''; this.lastOni = null;  this.send = send; this.players = new Map(); this.queues = L.queues.map((q) => freshQueue(q.id, this.mode)); this.matches = new Set(); this.mid = 0; this.qsig = ''; }
   home() { const s = this.lobby.spawn; return [s.x, 0.7, s.z]; }
   get size() { return this.players.size; }
   cast(m, except) { for (const p of this.players.values()) if (p.id !== except) this.send(p.id, m); }
@@ -41,6 +44,10 @@ export class Room {
   }
   #queueSet(p, m) {
     const q = this.queues[m.q]; if (!q || q.host !== p.id || q.ready) return;
+    if (this.mode === 'survival') {
+      if (SURV_MAPS.some((x) => x.id === m.map)) q.map = m.map; if (SIZES.some((x) => x.id === m.size)) q.size = m.size; if (SURV.PREPS.includes(m.prep)) q.prep = m.prep;
+      if (Number.isInteger(m.diff) && SURV_DIFFS[m.diff]) q.diff = m.diff; if (Number.isInteger(m.max) && m.max >= 1 && m.max <= SURV.MAX) q.max = m.max; if (m.ready && q.map) { q.ready = true; q.left = QUEUE_COUNTDOWN; } return;
+    }
     if (m.map !== undefined && MAP_LIST.some((x) => x.id === m.map)) q.map = m.map;
     if (Number.isInteger(m.diff) && DIFFICULTIES[m.diff]) q.diff = m.diff;
     if (Number.isInteger(m.max) && m.max >= 1 && m.max <= MAX_PLAYERS) q.max = m.max;
@@ -58,7 +65,7 @@ export class Room {
       const inside = [...this.players.values()].filter((p) => p.inQ === q.id).map((p) => p.id);
       q.members = q.members.filter((id) => inside.includes(id));
       if (q.host && !q.members.includes(q.host)) {
-        if (q.ready && q.members.length) q.host = q.members[0]; else Object.assign(q, freshQueue(q.id));
+        if (q.ready && q.members.length) q.host = q.members[0]; else Object.assign(q, freshQueue(q.id, this.mode));
       }
       if (!q.host && inside.length) { q.host = inside[0]; q.members = [inside[0]]; }
       if (q.ready) {
@@ -72,7 +79,7 @@ export class Room {
       if (go) { const m = new OniMatch({ id: ++this.mid, kind: go.game, map: go.map, players: free, avoid: this.lastOni }, this.send); this.#enter(m, free); }
       const v = this.vote.view(), sg = JSON.stringify(v); if (sg !== this.vsig) { this.vsig = sg; this.cast({ t: 'vote', v }); }
     }
-    const sig = JSON.stringify(this.queues.map((q) => [q.host, q.map, q.diff, q.max, q.time, q.ready, Math.ceil(q.left), q.members, q.waiting]));
+    const sig = JSON.stringify(this.queues.map((q) => [q.host, q.map, q.diff, q.max, q.time, q.prep, q.size, q.ready, Math.ceil(q.left), q.members, q.waiting]));
     if (sig !== this.qsig) { this.qsig = sig; this.cast({ t: 'queues', q: this.queues }); }
     for (const m of this.matches) { m.tick(dt); if (m.victim) this.lastOni = m.victim; if (m.over) this.matches.delete(m); }
     // poses go only to people in the same place
@@ -82,8 +89,8 @@ export class Room {
   }
   #begin(q) {
     const players = q.members.map((id) => this.players.get(id)).filter(Boolean);
-    this.#enter(new Match({ id: ++this.mid, map: q.map, diff: q.diff, time: q.time, players }, this.send), players);
-    Object.assign(q, freshQueue(q.id));
+    this.#enter(this.mode === 'survival' ? new SurvivalMatch({ id: ++this.mid, map: q.map + '-' + q.size, diff: q.diff, prep: q.prep, players }, this.send) : new Match({ id: ++this.mid, map: q.map, diff: q.diff, time: q.time, players }, this.send), players);
+    Object.assign(q, freshQueue(q.id, this.mode));
   }
   #enter(m, players) {
     const s = m.w.def.spawn;

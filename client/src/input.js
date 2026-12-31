@@ -13,12 +13,13 @@ export const aimFromHand = (side, q, out) => out.copy(q).multiply(OFF[side]);
 export class Input {
   constructor(renderer, dom) {
     this.r = renderer; this.dom = dom; this.L = mk(); this.R = mk(); this.head = { pos: new THREE.Vector3(0, 0.62, 0), quat: new THREE.Quaternion() }; this.vr = false;
-    this.keys = new Set(); this.pressed = new Set(); this.look = { yaw: 0, pitch: 0 }; this.mouse = [false, false]; this.locked = false; this.textTarget = null;
+    this.keys = new Set(); this.pressed = new Set(); this.look = { yaw: 0, pitch: 0 }; this.mouse = [false, false]; this.wheel = 0; this.locked = false; this.textTarget = null;
     addEventListener('keydown', (e) => { if (e.repeat) return; if (this.textTarget) { this.textTarget(e); e.preventDefault(); return; } this.keys.add(e.code); this.pressed.add(e.code); if (['Space', 'Tab'].includes(e.code)) e.preventDefault(); });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.mouse[0] = false; });
     dom.addEventListener('mousedown', (e) => { if (this.vr) return; if (!this.locked && !this.drag) { this.lock(); return; } if (e.button === 0) { this.mouse[0] = true; this.pressed.add('Mouse0'); } });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse[0] = false; });
     addEventListener('mousemove', (e) => { if (!this.locked && !(this.drag && e.buttons & 2)) return; this.look.yaw -= e.movementX * 0.0022; this.look.pitch = Math.max(-1.45, Math.min(1.45, this.look.pitch - e.movementY * 0.0022)); });
+    dom.addEventListener('wheel', (e) => { e.preventDefault(); this.wheel += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1); }, { passive: false });
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === dom; this.onlock?.(this.locked); });
   }

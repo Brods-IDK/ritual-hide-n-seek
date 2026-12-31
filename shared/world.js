@@ -86,6 +86,7 @@ export function buildWorld(def) {
   for (const v of def.voids || []) { const [a, b, c, d] = v.r, y = v.f * FH; rail(a, b, c, b, y); rail(a, d, c, d, y); rail(a, b, a, d, y); rail(c, b, c, d, y); }
   if (def.outdoor) {
     const [x0, z0, x1, z1] = w.rooms[0].r, X = (x0 + x1) / 2, Z = (z0 + z1) / 2, H = 9; for (const b of [aabb(X, H / 2, z0, x1 - x0, H, 0.3), aabb(X, H / 2, z1, x1 - x0, H, 0.3), aabb(x0, H / 2, Z, 0.3, H, z1 - z0), aabb(x1, H / 2, Z, 0.3, H, z1 - z0)]) add(b, 'bound');
+    for (const q of def.parts || []) add(aabb(q.x, q.y, q.z, q.w, q.h, q.d), q.tag);
     (def.ruins || []).forEach((q, k) => { for (const b of ruin(q, k + 1)) add(b, b.tag); });
   }
   else { // a shell round the building, and a lid on it: whatever happens, nobody ends up outside

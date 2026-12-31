@@ -109,13 +109,15 @@ export class Player {
     p.y += this.lift; this.#head(); if (this.in.vr) { for (const [h, s] of [[this.L, 'L'], [this.R, 'R']]) { this.#handRaw(h, s); h.vel.copy(h.raw).sub(h.last).divideScalar(dt); h.pos.copy(h.raw); h.last.copy(h.raw); h.touch = h.was = false; } this.hprev = this.head.pos.clone(); return; }
     this.#idleHands(dt, Math.hypot(this.vel.x, this.vel.z));
   }
+  /** a movement of the right hand on a desktop: 'swing', 'use' (to the mouth), 'nail' or 'kick' (recoil) */
+  play(k, d) { this.anim = { k, d, t: 0 }; }
   /** Desktop players still have arms: they knuckle-walk, and the right hand rises to hold or point. */
   #idleHands(dt, speed) {
     const o = this.phase; this.phase += dt * (2 + speed * 3.4) * (speed > 0.2 ? 1 : 0); if (this.grounded && speed > 0.4 && Math.floor(o / Math.PI) !== Math.floor(this.phase / Math.PI)) { const s = Math.floor(this.phase / Math.PI) % 2 ? 'L' : 'R'; this.onTap?.(s, _d.copy(this[s].pos).setY(this.rig.position.y)); }
     this.reach += ((this.wantReach ? 1 : 0) - this.reach) * Math.min(1, dt * 9); const e = this.in.look.pitch;
     for (const [h, s] of [[this.L, -1], [this.R, 1]]) {
-      const w = Math.min(1, speed / 2), c = this.phase + (s > 0 ? Math.PI : 0); _a.set(s * 0.2, -0.57 + 0.12 * w * Math.max(0, Math.sin(c)), -0.16 - 0.17 * w * Math.cos(c)); _b.set(s * 0.17, -0.17, -0.42).applyAxisAngle(_c.set(1, 0, 0), e); const r = s > 0 ? this.reach : this.reachL || 0; _a.lerp(_b, r).multiplyScalar(this.tall ? 1.25 : this.scale);
-      _q.setFromAxisAngle(UP, this.yaw); h.pos.copy(_a).applyQuaternion(_q).add(this.head.pos); h.quat.setFromEuler(new THREE.Euler(-0.25 + r * (e + 0.35), 0, s * -0.15 * (1 - r))).premultiply(_q); h.last.copy(h.pos); h.raw.copy(h.pos); h.rayPos.copy(this.head.pos); h.rayQuat.copy(this.head.quat);
+      const w = Math.min(1, speed / 2), c = this.phase + (s > 0 ? Math.PI : 0); _a.set(s * 0.2, -0.57 + 0.12 * w * Math.max(0, Math.sin(c)), -0.16 - 0.17 * w * Math.cos(c)); _b.set(s * 0.17, -0.17, -0.42).applyAxisAngle(_c.set(1, 0, 0), e); const r = s > 0 ? this.reach : this.reachL || 0, A = s > 0 ? this.anim : null; let tip = 0; if (A) { A.t += dt; const u = Math.min(1, A.t / A.d), a = Math.sin(u * Math.PI); if (u >= 1) this.anim = null; if (A.k === 'swing') { const w = u < 0.3 ? u / 0.3 : 1 - (u - 0.3) / 0.7, q = u < 0.3 ? 0 : Math.sin(((u - 0.3) / 0.7) * Math.PI); _b.y += 0.13 * w - 0.05 * q; _b.x += 0.05 * w - 0.13 * q; _b.z -= 0.13 * q; tip = 1.15 * w - 1.15 * q; } else if (A.k === 'use') { _b.lerp(_d.set(0.02, -0.1, -0.21), a); tip = 0.5 * a; } else if (A.k === 'nail') { _b.z -= 0.1 * Math.abs(Math.sin(u * 9.4)); tip = 0.4 * Math.sin(u * 9.4); } else { _b.z += 0.07 * a; _b.y += 0.02 * a; tip = 0.35 * a; } } _a.lerp(_b, r).multiplyScalar(this.tall ? 1.25 : this.scale);
+      _q.setFromAxisAngle(UP, this.yaw); h.pos.copy(_a).applyQuaternion(_q).add(this.head.pos); h.quat.setFromEuler(new THREE.Euler(-0.25 + r * (e + 0.35 + tip) - (this.level && s > 0 ? r * 0.1 : 0), 0, s * -0.15 * (1 - r))).premultiply(_q); h.last.copy(h.pos); h.raw.copy(h.pos); h.rayPos.copy(this.head.pos); h.rayQuat.copy(this.head.quat);
     }
   }
 }

@@ -4,9 +4,12 @@ import { GEO } from './models.js';
 import { tinted, seeThrough } from './materials.js';
 import { MONKEY as M } from '../../shared/rig.js';
 import { stump } from './flesh.js';
+import { makeGear, beltPose, handPose } from './gear.js';
 import { makePlush, makeTV, makeWear, makeRemote, makeVHS, makeTorch, makeKnife, makeGlass, offScreen } from './items.js';
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), _a = V(), _b = V(), _c = V(), _d = V(), _q = Q(), _r = Q(), _m = new THREE.Matrix4(), _x = V(), _y = V(), _z = V();
 export const HELD = ['none', 'remote', 'vhs', 'plush', 'tv', 'torch', 'knife', 'glass'];
+// where the four things hang: two in front, two at the sides
+const BELT = [[-0.09, -0.4, -0.045, 0.15], [0.09, -0.4, -0.045, -0.15], [-0.2, -0.43, 0.06, 0.9], [0.2, -0.43, 0.06, -0.9]];
 const eyeMat = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05 });
 // where each kind of thing sits in the hand: position, rotation, scale
 const GRIP = { remote: [[0, -0.022, -0.075], [0.12, 0, 0], 1], vhs: [[0, -0.045, -0.09], [0.1, 0, 0], 1], plush: [[0, -0.17, -0.07], [0, 0, 0], 0.95], tv: [[0, -0.235, -0.07], [0, Math.PI, 0], 1], torch: [[0, -0.028, -0.065], [0, 0, 0], 1], knife: [[0, -0.026, -0.055], [0, 0, 0], 1], glass: [[0, -0.085, -0.062], [0, 0, 0], 1] };
@@ -33,8 +36,18 @@ export class Avatar {
   }
   hold(side, kind) {
     if (this.held[side] === kind) return; this.held[side] = kind; if (this.heldObj[side]) this.grips[side].remove(this.heldObj[side]); this.heldObj[side] = null; if (kind === 'none') return;
-    const o = { remote: makeRemote, vhs: makeVHS, torch: makeTorch, plush: () => makePlush(this.cos.plush), tv: () => makeTV(this.cos.tv, 0.24, offScreen()).group, knife: () => makeKnife(this.cos.knife), glass: () => makeGlass(this.cos.glass) }[kind](), g = new THREE.Group(), [p, r, s] = GRIP[kind]; g.add(o); g.position.set(...p); g.rotation.set(...r); g.scale.setScalar(s); this.heldObj[side] = g; this.grips[side].add(g);
+    const o = { remote: () => makeRemote(this.cos.remote), vhs: makeVHS, torch: makeTorch, plush: () => makePlush(this.cos.plush), tv: () => makeTV(this.cos.tv, 0.24, offScreen()).group, knife: () => makeKnife(this.cos.knife), glass: () => makeGlass(this.cos.glass) }[kind](), g = new THREE.Group(), [p, r, s] = GRIP[kind]; g.add(o); g.position.set(...p); g.rotation.set(...r); g.scale.setScalar(s); this.heldObj[side] = g; this.grips[side].add(g);
   }
+  /** Survival: what is in the right hand (an item id or null) */
+  gear(t) {
+    t = t || null; if ((this.gearT || null) === t) return; this.gearT = t; if (this.gearO) this.grips.R.remove(this.gearO); this.gearO = null; if (!t) return; const g = this.gearO = new THREE.Group(); g.add(makeGear(t)); g.position.set(...handPose(t)); this.grips.R.add(g); if (!this.self) this.near = undefined;
+  }
+  /** Survival: four things on the belt, null where there is nothing. The one in the hand is left out */
+  belt(list) {
+    if (!this.beltG) this.beltG = BELT.map(([x, y, z, ry]) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; this.frame.add(g); return g; });
+    list.forEach((t, i) => { const g = this.beltG[i]; if ((g.userData.t || null) === (t || null)) return; g.userData.t = t; g.clear(); if (!t) return; const o = makeGear(t), [r, s, y] = beltPose(t); o.rotation.set(...r); o.scale.setScalar(s); o.position.y = -y; g.add(o); if (!this.self) this.near = undefined; });
+  }
+  beltPos(i, out) { return this.beltG ? this.beltG[i].getWorldPosition(out) : out.set(0, -99, 0); }
   /** which arms are gone: '', 'L', 'R' or both */
   setCut(cut = '') {
     if (cut === this.cut) return; this.cut = cut; const k = this.glow && this.glowK; if (k) this.highlight(false); for (const s of ['L', 'R']) { const off = cut.includes(s); this.hands[s].visible = this.grips[s].visible = !off; if (off) this.hold(s, 'none'); if (off && !this.stumps[s]) { const m = this.stumps[s] = stump(0.052, 'arm'), g = s === 'L' ? -1 : 1, b = this.bind['arm' + s]; m.position.set(b[0] + g * 0.028, b[1] - 0.012, b[2]); m.rotation.z = -g * 1.9; this.frame.add(m); } if (this.stumps[s]) this.stumps[s].visible = off; } if (k) this.highlight(k);
@@ -56,7 +69,7 @@ export class Avatar {
     this.wear.position.copy(this.neckWear ? this.frame.position : hp); this.wear.quaternion.copy(this.neckWear ? _q : hq);
     _r.copy(_q).invert();
     for (const [s, h, sg] of [['L', L, -1], ['R', R, 1]]) {
-      const g = this.hands[s]; g.position.copy(h.pos); g.quaternion.copy(h.quat); const e = h.hold || h; this.grips[s].position.copy(e.pos); this.grips[s].quaternion.copy(e.quat); const fist = this.held[s] !== 'none' || !!h.fist; g.userData.f.visible = fist; g.userData.o.visible = !fist;
+      const g = this.hands[s]; g.position.copy(h.pos); g.quaternion.copy(h.quat); const e = h.hold || h; this.grips[s].position.copy(e.pos); this.grips[s].quaternion.copy(e.quat); const fist = this.held[s] !== 'none' || !!h.fist || (s === 'R' && !!this.gearT); g.userData.f.visible = fist; g.userData.o.visible = !fist;
       // two-bone reach in body space; arms stretch when the real arm is longer
       const S = _a.set(...this.bind['arm' + s]), T = _b.set(0, 0, 0.025).applyQuaternion(h.quat).add(h.pos).sub(this.frame.position).applyQuaternion(_r), D = _c.copy(T).sub(S); let d = D.length() || 0.001; D.divideScalar(d); const U = M.upper, F = M.fore, k = Math.max(1, d / ((U + F) * 0.985)), u = U * k, f = F * k; d = Math.max(d, 0.08);
       const x = Math.min(u, Math.max(-u, (d * d + u * u - f * f) / (2 * d))), y = Math.sqrt(Math.max(0, u * u - x * x)), pole = _d.set(sg * 0.55, -0.25, 0.8); pole.addScaledVector(D, -pole.dot(D)).normalize();

@@ -1,8 +1,17 @@
 // Sphere collision against axis-aligned boxes. Everything solid in the game is a box.
-const near = [];
+const near = [], CELL = 2.5;
 export class Collision {
-  constructor(boxes) { this.boxes = boxes; }
-  #gather(x0, y0, z0, x1, y1, z1, r) { near.length = 0; const a = Math.min(x0, x1) - r, b = Math.max(x0, x1) + r, c = Math.min(y0, y1) - r, d = Math.max(y0, y1) + r, e = Math.min(z0, z1) - r, f = Math.max(z0, z1) + r; for (const q of this.boxes) if (q.x1 > a && q.x0 < b && q.y1 > c && q.y0 < d && q.z1 > e && q.z0 < f) near.push(q); return near; }
+  constructor(boxes) { this.boxes = boxes; if (boxes.length > 300) this.#index(); }
+  /** big maps: which boxes stand in which square of the ground. Very wide ones are always looked at */
+  #index() { this.grid = new Map(); this.wide = []; this.mark = 0; for (const b of this.boxes) this.#file(b, true); }
+  #cells(b, f) { for (let i = Math.floor(b.x0 / CELL); i <= Math.floor(b.x1 / CELL); i++) for (let k = Math.floor(b.z0 / CELL); k <= Math.floor(b.z1 / CELL); k++) f(i * 4096 + k); }
+  #file(b, on) { if ((b.x1 - b.x0) * (b.z1 - b.z0) > 250) { if (on) this.wide.push(b); else this.wide = this.wide.filter((q) => q !== b); return; } this.#cells(b, (c) => { const l = this.grid.get(c); if (on) { if (l) l.push(b); else this.grid.set(c, [b]); } else if (l) this.grid.set(c, l.filter((q) => q !== b)); }); }
+  /** barricades come and go */
+  add(b) { this.boxes.push(b); if (this.grid) this.#file(b, true); return b; }
+  remove(b) { const i = this.boxes.indexOf(b); if (i < 0) return; this.boxes.splice(i, 1); if (this.grid) this.#file(b, false); }
+  #gather(x0, y0, z0, x1, y1, z1, r) { near.length = 0; const a = Math.min(x0, x1) - r, b = Math.max(x0, x1) + r, c = Math.min(y0, y1) - r, d = Math.max(y0, y1) + r, e = Math.min(z0, z1) - r, f = Math.max(z0, z1) + r; if (!this.grid) { for (const q of this.boxes) if (q.x1 > a && q.x0 < b && q.y1 > c && q.y0 < d && q.z1 > e && q.z0 < f) near.push(q); return near; }
+    const M = ++this.mark, look = (l) => { for (const q of l) if (q.seen !== M) { q.seen = M; if (q.x1 > a && q.x0 < b && q.y1 > c && q.y0 < d && q.z1 > e && q.z0 < f) near.push(q); } }; look(this.wide); for (let i = Math.floor(a / CELL); i <= Math.floor(b / CELL); i++) for (let k = Math.floor(e / CELL); k <= Math.floor(f / CELL); k++) { const l = this.grid.get(i * 4096 + k); if (l) look(l); } return near;
+  }
   /** nearest surface among gathered boxes: writes n, returns signed distance from point */
   #sd(px, py, pz, n) {
     let best = 1e9;
@@ -23,6 +32,9 @@ export class Collision {
   }
   /** Push a sphere out of walls. Adjusts p in place and calls hit(normal) for each contact. */
   resolve(p, r, hit) { const n = { x: 0, y: 0, z: 0 }; let any = false; for (let i = 0; i < 5; i++) { this.#gather(p.x, p.y, p.z, p.x, p.y, p.z, r); if (!near.length) break; const d = this.#sd(p.x, p.y, p.z, n) - r; if (d >= -1e-5) break; p.x -= n.x * d; p.y -= n.y * d; p.z -= n.z * d; any = true; hit?.(n); } return any; }
-  ray(o, d, max) { const h = this.sweep(o, { x: d.x * max, y: d.y * max, z: d.z * max }, 0.004); return h ? h.t * max : Infinity; }
-  floor(x, y, z, max = 3) { let best = -Infinity; for (const b of this.boxes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y1 <= y && b.y1 > y - max && b.y1 > best) best = b.y1; return best; }
+  ray(o, d, max) {
+    if (this.grid && max > 6) { for (let a = 0; a < max; a += 5) { const l = Math.min(5.01, max - a), h = this.sweep({ x: o.x + d.x * a, y: o.y + d.y * a, z: o.z + d.z * a }, { x: d.x * l, y: d.y * l, z: d.z * l }, 0.004); if (h) return a + h.t * l; } return Infinity; }
+    const h = this.sweep(o, { x: d.x * max, y: d.y * max, z: d.z * max }, 0.004); return h ? h.t * max : Infinity;
+  }
+  floor(x, y, z, max = 3) { let best = -Infinity; const l = this.grid ? [...this.wide, ...(this.grid.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) || [])] : this.boxes; for (const b of l) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y1 <= y && b.y1 > y - max && b.y1 > best) best = b.y1; return best; }
 }

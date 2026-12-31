@@ -8,6 +8,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { Room } from '../shared/room.js';
 import { cleanCode } from '../shared/catalog.js';
+import { MODES, cleanMode } from '../shared/modes.js';
 import { LOBBY_CAP, TICK } from '../shared/config.js';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
@@ -33,7 +34,7 @@ export function createServer() {
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 64 * 1024 });
   const rooms = new Map(), socks = new Map();
   const send = (id, m) => { const s = socks.get(id); if (s?.readyState === 1 && s.bufferedAmount < 1e6) s.send(JSON.stringify(m)); };
-  const TAG = { regular: 'PUB', oni: 'ONI' };   // public rooms of each game mode
+  const TAG = Object.fromEntries(MODES.map((m) => [m.id, m.tag])), OPEN = new RegExp(`^(${MODES.map((m) => m.tag).join('|')})\\d{3}$`);   // public rooms of each game mode
   const publicRoom = (mode) => { for (const r of rooms.values()) if (r.open && r.mode === mode && r.size < LOBBY_CAP) return r.code; let c; do c = TAG[mode] + randomInt(100, 1000); while (rooms.has(c)); return c; };
   const leave = (ws) => { if (!ws.room) return; ws.room.remove(ws.id); if (!ws.room.size) rooms.delete(ws.room.code); ws.room = null; };
 
@@ -45,10 +46,10 @@ export function createServer() {
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (!m || typeof m !== 'object') return;
       if (m.t === 'enter') {
-        const mode = m.mode === 'oni' ? 'oni' : 'regular', typed = cleanCode(m.code), code = typed || publicRoom(mode); const cur = rooms.get(code);
+        const mode = cleanMode(m.mode), typed = cleanCode(m.code), code = typed || publicRoom(mode); const cur = rooms.get(code);
         if (cur && cur !== ws.room && cur.size >= LOBBY_CAP) { send(ws.id, { t: 'full', code }); return; }
         if (cur && cur === ws.room) return;
-        leave(ws); if (!rooms.has(code)) { const r = new Room(code, send, mode); r.open = !typed || /^(PUB|ONI)\d{3}$/.test(code); rooms.set(code, r); } ws.room = rooms.get(code); ws.room.add(ws.id, m);
+        leave(ws); if (!rooms.has(code)) { const r = new Room(code, send, mode); r.open = !typed || OPEN.test(code); rooms.set(code, r); } ws.room = rooms.get(code); ws.room.add(ws.id, m);
       } else ws.room?.message(ws.id, m);
     });
     ws.on('close', () => { leave(ws); socks.delete(ws.id); });

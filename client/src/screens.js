@@ -4,6 +4,8 @@ import { CATALOG, CATEGORY_NAMES, FUR_COLORS, monster } from '../../shared/catal
 import { MAP_LIST } from '../../shared/maps.js';
 import { ALL_MAPS, GAMES } from '../../shared/onimaps.js';
 import { DIFFICULTIES, TIMES, fmtTime, MAX_PLAYERS } from '../../shared/config.js';
+import { MODES } from '../../shared/modes.js';
+import { DOCS, SIZES, SURV, SURV_DIFFS, SURV_MAPS } from '../../shared/survival.js';
 
 const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }';
 const FRAG = `uniform sampler2D map; uniform float uTime,uOn,uLines,uStatic; varying vec2 vUv;
@@ -20,19 +22,37 @@ export const crtMaterial = (map, o = {}) => new THREE.ShaderMaterial({ vertexSha
 
 export const INK = { bg: '#0b1f8f', deep: '#071463', line: '#5d7cff', white: '#f4f6ff', dim: '#93a6f0', yellow: '#ffe14d', cyan: '#6df0ff', red: '#ff5a4d', green: '#74ff9a', grey: '#5a689f' };
 export class Screen {
-  constructor(w, h, draw) { this.c = document.createElement('canvas'); this.c.width = w; this.c.height = h; this.w = w; this.h = h; this.g = this.c.getContext('2d'); this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4; this.mat = crtMaterial(this.tex, { lines: h / 3 }); this.draw = draw; this.hot = []; this.hover = null; this.dirty = true; this.sig = ''; }
+  constructor(w, h, draw) { this.c = document.createElement('canvas'); this.c.width = w; this.c.height = h; this.w = w; this.h = h; this.g = this.c.getContext('2d'); this.tex = new THREE.CanvasTexture(this.c); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4; this.mat = crtMaterial(this.tex, { lines: h / 3 }); this.draw = draw; this.hot = []; this.hover = null; this.dirty = true; this.sig = ''; this.areas = []; this.off = {}; this.clip = null; this.at = null; }
   F(s) { this.g.font = `${s}px "DotGothic16", monospace`; }
   text(t, x, y, s = 48, c = INK.white, al = 'left', max) { const g = this.g; this.F(s); if (max) while (g.measureText(t).width > max && s > 20) this.F((s -= 2)); g.textAlign = al; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,20,.75)'; g.fillText(t, x + s * 0.06, y + s * 0.06); g.fillStyle = c; g.fillText(t, x, y); }
   rect(x, y, w, h, c) { this.g.fillStyle = c; this.g.fillRect(x, y, w, h); }
   frame(x, y, w, h, c, l = 5) { this.g.strokeStyle = c; this.g.lineWidth = l; this.g.strokeRect(x + l / 2, y + l / 2, w - l, h - l); }
   btn(id, x, y, w, h, label, fn, o = {}) {
     const hov = this.hover === id && !o.off; this.rect(x, y, w, h, o.on ? INK.yellow : hov ? '#2f51e0' : o.bg || INK.deep); this.frame(x, y, w, h, o.on ? INK.white : hov ? INK.white : o.off ? INK.grey : INK.line, hov ? 7 : 4);
-    if (label) this.text(label, x + w / 2, y + h / 2 + 2, o.size || 46, o.on ? '#101a4a' : o.off ? INK.grey : o.c || INK.white, 'center', w - 20); this.hot.push({ id, x, y, w, h, fn, off: o.off });
+    if (label) this.text(label, x + w / 2, y + h / 2 + 2, o.size || 46, o.on ? '#101a4a' : o.off ? INK.grey : o.c || INK.white, 'center', w - 20);
+    const c = this.clip; if (!c) { this.hot.push({ id, x, y, w, h, fn, off: o.off }); return; } const a = Math.max(c.y, y - c.off), b = Math.min(c.y + c.h, y - c.off + h); if (b - a > 14) this.hot.push({ id, x, y: a, w, h: b - a, fn, off: o.off });
   }
+  /** Part of the screen that scrolls when what is drawn in it is taller than the part. total: height of the content. draw(): uses screen coordinates as if there were no scrolling.
+   *  key: when it changes, scrolling starts from the top again */
+  scroll(id, x, y, w, h, total, draw, key = '') {
+    const max = Math.max(0, Math.ceil(total - h)), o = (this.off[id] ||= { v: 0, key }); if (o.key !== key) { o.key = key; o.v = 0; } o.v = Math.min(max, Math.max(0, o.v)); if (max) this.areas.push({ id, x, y, w: w + 30, h, max });
+    const g = this.g; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(0, -o.v); this.clip = { y, h, off: o.v }; draw(); this.clip = null; g.restore(); if (!max) return;
+    const L = Math.max(46, (h * h) / total), q = y + ((h - L) * o.v) / max; this.rect(x + w + 8, y, 18, h, INK.deep); this.rect(x + w + 8, q, 18, L, this.drag ? INK.yellow : INK.line);
+    if (o.v > 2) this.#arrow(x + w / 2, y + 4, -1); if (o.v < max - 2) this.#arrow(x + w / 2, y + h - 4, 1);
+  }
+  #arrow(x, y, s) { const g = this.g; g.fillStyle = 'rgba(4,8,40,.8)'; g.fillRect(x - 34, s > 0 ? y - 26 : y, 68, 26); g.fillStyle = INK.yellow; g.beginPath(); g.moveTo(x - 17, y - s * 20); g.lineTo(x + 17, y - s * 20); g.lineTo(x, y - s * 5); g.fill(); }
+  /** the scrolling part under the pointer, or the only one there is */
+  area() { const p = this.at, a = p && this.areas.find((q) => p.x >= q.x && p.x <= q.x + q.w && p.y >= q.y && p.y <= q.y + q.h); return a || (p && this.areas.find((q) => p.x >= q.x && p.x <= q.x + q.w)) || (this.areas.length === 1 ? this.areas[0] : null); }
+  /** is the pointer on something that scrolls? */
+  inside() { const p = this.at; return !!p && this.areas.some((q) => p.x >= q.x && p.x <= q.x + q.w && p.y >= q.y && p.y <= q.y + q.h); }
+  /** move a scrolling part by so many pixels. True if it moved */
+  roll(d, a = this.area()) { if (!a) return false; const o = this.off[a.id], v = Math.min(a.max, Math.max(0, o.v + d)); if (v === o.v) return false; o.v = v; this.dirty = true; return true; }
+  /** text broken into lines no wider than w. Returns how many lines it drew */
+  para(t, x, y, w, size = 40, c = INK.white, gap = size * 1.24, dry) { this.F(size); const out = []; let l = ''; for (const q of t.split(' ')) { const n = l ? l + ' ' + q : q; if (this.g.measureText(n).width > w && l) { out.push(l); l = q; } else l = n; } out.push(l); if (!dry) out.forEach((s, i) => this.text(s, x, y + i * gap, size, c)); return out.length; }
   /** redraw if the state signature or hover changed */
-  refresh(sig) { if (sig !== this.sig) { this.sig = sig; this.dirty = true; } if (!this.dirty) return; this.dirty = false; this.hot = []; this.rect(0, 0, this.w, this.h, INK.bg); this.draw(this); this.tex.needsUpdate = true; }
-  point(uv) { const x = uv.x * this.w, y = (1 - uv.y) * this.h, h = uv ? this.hot.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) : null, id = h?.id ?? null; const ch = id !== this.hover; if (ch) { this.hover = id; this.dirty = true; } return ch && h && !h.off; }
-  leave() { if (this.hover !== null) { this.hover = null; this.dirty = true; } }
+  refresh(sig) { if (sig !== this.sig) { this.sig = sig; this.dirty = true; } if (!this.dirty) return; this.dirty = false; this.hot = []; this.areas = []; this.rect(0, 0, this.w, this.h, INK.bg); this.draw(this); this.tex.needsUpdate = true; }
+  point(uv) { const x = uv.x * this.w, y = (1 - uv.y) * this.h; this.at = { x, y }; const h = uv ? this.hot.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) : null, id = h?.id ?? null; const ch = id !== this.hover; if (ch) { this.hover = id; this.dirty = true; } return ch && h && !h.off; }
+  leave() { this.at = null; if (this.hover !== null) { this.hover = null; this.dirty = true; } }
   click() { const b = this.hot.find((q) => q.id === this.hover); if (!b) return null; if (b.off) return false; b.fn(); this.dirty = true; return true; }
 }
 
@@ -40,14 +60,19 @@ const KEYS = ['ABCDEFGHIJ', 'KLMNOPQRST', 'UVWXYZ0123', '456789'];
 function keyboard(s, x, y, w, push, del, ok, okLabel) { const cw = w / 10, ch = 82; KEYS.forEach((row, j) => [...row].forEach((k, i) => s.btn('k' + k, x + i * cw + 3, y + j * ch + 3, cw - 6, ch - 6, k, () => push(k), { size: 50 }))); s.btn('del', x + 6 * cw + 3, y + 3 * ch + 3, cw * 1.8 - 6, ch - 6, 'DEL', del, { size: 42 }); s.btn('ok', x + 7.8 * cw + 3, y + 3 * ch + 3, cw * 2.2 - 6, ch - 6, okLabel, ok, { size: 42, c: INK.green }); }
 const slider = (s, id, label, x, y, w, v, set) => { s.text(label, x, y, 42); const n = 10, cw = (w - 330) / n; for (let i = 0; i < n; i++) s.btn(id + i, x + 330 + i * cw + 2, y - 30, cw - 4, 60, '', () => set((i + 1) / n), { on: v > (i + 0.5) / n }); };
 
+/** the list of game modes, one big button each. Returns nothing; scrolls when it does not fit */
+function modeList(s, app, cur, x, y, w, h) {
+  const H = 178, G = 14; s.scroll('modes', x, y, w, h, MODES.length * (H + G) - G, () => MODES.forEach((m, i) => { const Y = y + i * (H + G), on = m.id === cur, ink = on ? '#101a4a' : null; s.btn('m' + m.id, x, Y, w, H, '', () => (on ? app.toast({ regular: 'Regular is on. Go to the Maps room to play.', oni: 'Go to the next room to vote.', survival: 'Go to the queue room to play.' }[cur]) : app.setMode(m.id)), { on }); s.text(m.name, x + 26, Y + 46, 64, ink || m.color, 'left', w - 52); s.text(m.lines[0], x + 26, Y + 100, 42, ink || INK.white, 'left', w - 52); s.text(m.lines[1], x + 26, Y + 146, 36, ink || INK.dim); s.text(on ? 'YOU ARE HERE' : 'CLICK TO GO', x + w - 26, Y + 146, 36, on ? '#8a1010' : INK.yellow, 'right'); }));
+}
 /** Main room TV: room code, colour, name, mic, settings */
-export function mainScreen(app, oni = false) {
+export function mainScreen(app, mode = 'regular') {
+  const M = MODES.find((m) => m.id === mode), oni = mode !== 'regular';
   let tab = oni ? 'modes' : 'room', code = '', name = null;
   const s = new Screen(1024, 768, (s) => {
-    s.rect(0, 0, 1024, 92, INK.deep); s.text("RITUAL HIDE N' SEEK", 34, 50, 52, INK.yellow); s.text(oni ? 'BE THE ONI' : 'CH 3', 990, 50, oni ? 40 : 46, oni ? INK.red : INK.green, 'right'); const tabs = [...(oni ? [['modes', 'GAME MODES']] : []), ['room', 'ROOM CODE'], ['color', 'COLOR'], ['name', 'NAME'], ['mic', 'MIC'], ['set', 'SETTINGS']], th = 630 / tabs.length;
+    s.rect(0, 0, 1024, 92, INK.deep); s.text("RITUAL HIDE N' SEEK", 34, 50, 52, INK.yellow); s.text(oni ? M.name : 'CH 3', 990, 50, oni ? 40 : 46, oni ? M.color : INK.green, 'right', 400); const tabs = [...(oni ? [['modes', 'GAME MODES']] : []), ['room', 'ROOM CODE'], ['color', 'COLOR'], ['name', 'NAME'], ['mic', 'MIC'], ['set', 'SETTINGS']], th = 630 / tabs.length;
     tabs.forEach(([k, l], i) => s.btn('t' + k, 24, 116 + i * th, 282, th - 12, l, () => { tab = k; name = null; }, { on: tab === k, size: 48 }));
     const X = 336, W = 664, p = app.profile, st = app.settings;
-    if (tab === 'modes') { s.text('YOU ARE PLAYING', X, 142, 40, INK.dim); s.btn('goni', X, 176, W, 190, '', () => app.toast('Go to the next room to vote.'), { on: true }); s.text('BE THE ONI', X + 30, 236, 72, '#101a4a'); s.text('VOTE IN THE NEXT ROOM', X + 30, 312, 46, '#101a4a'); s.btn('greg', X, 392, W, 190, '', () => app.setMode('regular')); s.text('REGULAR', X + 30, 452, 72); s.text('CLICK TO GO BACK TO IT', X + 30, 528, 46, INK.dim); s.text(app.players.size < 2 ? 'NEEDS 2 OR MORE PLAYERS HERE' : `${app.players.size} PLAYERS HERE. UP TO 15 CAN PLAY`, X, 640, 42, app.players.size < 2 ? INK.red : INK.green, 'left', W); s.text(`ROOM ${app.net.code}`, X, 704, 42, INK.cyan); }
+    if (tab === 'modes') { const n = app.players.size, few = mode === 'oni' && n < 2; modeList(s, app, mode, X, 116, W - 34, 562); s.text(few ? 'NEEDS 2 OR MORE PLAYERS HERE' : `${n} PLAYER${n === 1 ? '' : 'S'} HERE`, X, 722, 40, few ? INK.red : INK.green, 'left', 440); s.text(`ROOM ${app.net.code}`, X + W, 722, 40, INK.cyan, 'right', 230); }
     else if (tab === 'room') {
       s.text(app.net.online ? 'YOU ARE IN ROOM' : 'NO SERVER: SOLO PLAY', X, 142, 40, INK.dim); s.text(app.net.code || '....', X, 206, 78, INK.cyan); s.text(`${app.players.size} PLAYER${app.players.size === 1 ? '' : 'S'}`, X + W, 206, 46, INK.white, 'right');
       s.text('TYPE A CODE:', X, 288, 42, INK.dim); s.rect(X + 290, 256, W - 290, 64, INK.deep); s.text(code + '_', X + 306, 290, 52, INK.yellow);
@@ -68,13 +93,41 @@ export function mainScreen(app, oni = false) {
 export function shopScreen(app) {
   let cat = 'wear'; app.shopPick = { cat, id: app.profile.cos.wear };
   const s = new Screen(1024, 768, (s) => {
-    s.rect(0, 0, 1024, 92, INK.deep); s.text('COSMETICS', 34, 50, 56, INK.yellow); s.text(`YEN ${app.profile.yen}`, 990, 50, 50, INK.green, 'right'); Object.keys(CATALOG).forEach((k, i) => s.btn('c' + k, 24, 112 + i * 87, 330, 79, { oni: 'ONI', wear: 'MACAQUE', glass: 'SALT WATER', tv: 'BOX TV', knife: 'KNIFE', plush: 'PLUSHIE' }[k], () => { cat = k; app.shopPick = { cat, id: app.profile.cos[k] }; }, { on: cat === k, size: 44 })); if (cat === 'oni') s.text('REGULAR MODE ONLY. ONLY YOU SEE IT.', 690, 626, 28, INK.dim, 'center', 620);
-    const X = 380, pick = app.shopPick.id; CATALOG[cat].forEach((it, i) => { const y = 112 + i * 63, own = app.owns(cat, it.id); s.btn('i' + it.id, X, y, 620, 57, '', () => { app.shopPick = { cat, id: it.id }; }, { on: pick === it.id }); const c = pick === it.id ? '#101a4a' : INK.white; s.text(it.name.toUpperCase(), X + 18, y + 30, 40, c); s.text(app.profile.cos[cat] === it.id ? 'WORN' : own ? 'OWNED' : String(it.price), X + 604, y + 30, 38, pick === it.id ? '#101a4a' : own ? INK.green : INK.yellow, 'right'); });
+    s.rect(0, 0, 1024, 92, INK.deep); s.text('COSMETICS', 34, 50, 56, INK.yellow); s.text(`YEN ${app.profile.yen}`, 990, 50, 50, INK.green, 'right'); const cats = Object.keys(CATALOG); s.scroll('cats', 24, 112, 302, 508, cats.length * 87 - 8, () => cats.forEach((k, i) => s.btn('c' + k, 24, 112 + i * 87, 302, 79, { oni: 'ONI', wear: 'MACAQUE', glass: 'SALT WATER', tv: 'BOX TV', knife: 'KNIFE', plush: 'PLUSHIE', remote: 'TV REMOTE' }[k], () => { cat = k; app.shopPick = { cat, id: app.profile.cos[k] }; }, { on: cat === k, size: 44 })));
+    const X = 380, pick = app.shopPick.id, list = CATALOG[cat], note = cat === 'oni' ? 40 : 0; if (note) s.text('REGULAR MODE ONLY. ONLY YOU SEE IT.', 672, 130, 30, INK.dim, 'center', 580); s.scroll('items', X, 112 + note, 586, 508 - note, list.length * 63 - 6, () => list.forEach((it, i) => { const y = 112 + note + i * 63, own = app.owns(cat, it.id); s.btn('i' + it.id, X, y, 586, 57, '', () => { app.shopPick = { cat, id: it.id }; }, { on: pick === it.id }); const c = pick === it.id ? '#101a4a' : INK.white; s.text(it.name.toUpperCase(), X + 18, y + 30, 40, c, 'left', 420); s.text(app.profile.cos[cat] === it.id ? 'WORN' : own ? 'OWNED' : String(it.price), X + 570, y + 30, 38, pick === it.id ? '#101a4a' : own ? INK.green : INK.yellow, 'right'); }), cat);
     const it = CATALOG[cat].find((q) => q.id === pick), own = app.owns(cat, pick), on = app.profile.cos[cat] === pick, can = app.profile.yen >= it.price; s.btn('do', 24, 640, 976, 104, on ? 'EQUIPPED' : own ? `EQUIP ${it.name.toUpperCase()}` : can ? `BUY ${it.name.toUpperCase()} FOR ${it.price} YEN` : `NEED ${it.price - app.profile.yen} MORE YEN`, () => app.buyOrEquip(cat, pick), { off: on || (!own && !can), size: 54, c: INK.green });
   }); s.state = () => [cat, app.shopPick.id, app.profile.yen, JSON.stringify(app.profile.cos)].join('|'); return s;
 }
 export function modeScreen(app) {
-  const s = new Screen(1024, 768, (s) => { s.rect(0, 0, 1024, 92, INK.deep); s.text('GAME MODES', 34, 50, 56, INK.yellow); s.btn('reg', 40, 130, 944, 250, '', () => app.toast('Regular is on. Go to the Maps room to play.'), { on: true }); s.text('REGULAR', 80, 200, 84, '#101a4a'); s.text('DO THE RITUAL, THEN HIDE.', 80, 282, 56, '#101a4a'); s.text('SELECTED', 944, 338, 44, '#8a1010', 'right'); s.btn('oni', 40, 410, 944, 250, '', () => app.setMode('oni')); s.text('BE THE ONI', 80, 480, 84, INK.red); s.text('ONE PLAYER HUNTS THE REST.', 80, 554, 56); s.text('2 TO 15 PLAYERS. CLICK TO GO', 944, 618, 44, INK.yellow, 'right'); s.text('MAPS ARE IN ROOM 3', 512, 712, 44, INK.dim, 'center'); }); s.state = () => 'x'; return s;
+  const s = new Screen(1024, 768, (s) => { s.rect(0, 0, 1024, 92, INK.deep); s.text('GAME MODES', 34, 50, 56, INK.yellow); modeList(s, app, 'regular', 40, 116, 914, 562); s.text('MAPS ARE IN ROOM 3', 512, 724, 44, INK.dim, 'center'); }); s.state = () => 'x'; return s;
+}
+const HELP = { survival: { map: 'PICK A MAP TO OPEN THE QUEUE', go: 'NOW INSERT THE READY TAPE' } };
+/** One of the five TVs at a queue square of Survival Of The Fittest. kind: max | diff | prep | size | map */
+export function survQueueScreen(app, qi, kind) {
+  const q = () => app.queues[qi], set = (m) => app.setQueue(qi, m), T = { max: ['1 PLAYERS', '人数'], diff: ['2 ONIS', '鬼'], prep: ['3 PREPARE', '準備'], size: ['4 MAP SIZE', '広さ'], map: ['5 MAP', '地図'] }[kind];
+  const s = new Screen(640, 480, (s) => {
+    const Q = q(), host = Q.host === app.net.id, locked = Q.ready, no = !host || locked; s.rect(0, 0, 640, 72, INK.deep); s.text(T[0], 20, 40, 52, INK.yellow); s.text(T[1], 620, 40, 48, INK.dim, 'right');
+    const opt = (list, y0, h, gap, size) => list.forEach((o, i) => s.btn(o.k, 24, y0 + i * (h + gap), 592, h, o.l, o.f, { on: o.on, off: no && !o.on, size })); if (locked) { s.rect(0, 402, 640, 78, INK.green); s.text(`STARTING IN ${Math.ceil(Q.left)}`, 320, 443, 54, '#06230f', 'center'); } else s.text(!Q.host ? 'STEP INTO THE SQUARE' : host ? (kind !== 'map' ? (Q.map ? 'YOU ARE THE HOST' : 'PICK A MAP ON TV 5 TOO') : Q.map ? HELP.survival.go : HELP.survival.map) : `HOST: ${app.nameOf(Q.host)}`, 320, 443, 40, host ? INK.green : INK.cyan, 'center', 610);
+    if (kind === 'max') { for (let i = 1; i <= SURV.MAX; i++) s.btn('n' + i, 24 + ((i - 1) % 4) * 150, 86 + Math.floor((i - 1) / 4) * 122, 142, 112, String(i), () => set({ max: i }), { on: Q.max === i, off: no && Q.max !== i, size: 84 }); s.text(`IN QUEUE  ${Q.members.length} / ${Q.max}`, 320, 368, 48, INK.white, 'center'); }
+    if (kind === 'diff') { opt(SURV_DIFFS.map((d, i) => ({ k: d.id, l: d.name, on: Q.diff === i, f: () => set({ diff: i }) })), 84, 78, 10, 58); s.text(`HARDER EVERY ${SURV.STEP} DAYS`, 320, 374, 42, INK.white, 'center'); }
+    if (kind === 'prep') { SURV.PREPS.forEach((t, i) => s.btn('t' + t, 24 + (i % 2) * 300, 86 + Math.floor(i / 2) * 122, 292, 112, fmtTime(t), () => set({ prep: t }), { on: Q.prep === t, off: no && Q.prep !== t, size: 76 })); s.text('SAFE TIME BEFORE EACH DAY', 320, 368, 44, INK.white, 'center', 600); }
+    if (kind === 'size') opt(SIZES.map((z) => ({ k: z.id, l: z.name, on: Q.size === z.id, f: () => set({ size: z.id }) })), 86, 92, 12, 58);
+    if (kind === 'map') SURV_MAPS.forEach((m, i) => { const y = 86 + i * 154, on = Q.map === m.id, off = no && !on; s.btn(m.id, 24, y, 592, 142, '', () => set({ map: m.id }), { on, off }); s.text(m.name, 320, y + 52, 60, on ? '#101a4a' : off ? INK.grey : INK.white, 'center', 570); s.text(m.note, 320, y + 108, 38, on ? '#101a4a' : off ? INK.grey : INK.dim, 'center', 570); });
+  }); s.state = () => { const Q = q(); return [Q.host, Q.map, Q.diff, Q.max, Q.prep, Q.size, Q.ready, Q.ready && Math.ceil(Q.left), Q.members.length, app.net.id].join('|'); }; return s;
+}
+/** The documents room: what is known about each Oni. A quarter opens with every day survived with it */
+export function documentsScreen(app) {
+  let open = null; const known = (id) => Math.min(4, app.profile.docs?.[id] || 0);
+  const s = new Screen(1024, 768, (s) => {
+    const ids = Object.keys(DOCS), nm = (id) => monster(id).name.toUpperCase(); s.rect(0, 0, 1024, 92, INK.deep);
+    if (!open) {
+      s.text('DOCUMENTS', 34, 50, 56, INK.yellow); s.text('SURVIVE A DAY WITH AN ONI: +25%', 990, 50, 36, INK.dim, 'right', 600); const H = 104;
+      s.scroll('list', 32, 112, 916, 636, ids.length * H - 12, () => ids.forEach((id, i) => { const y = 112 + i * H, k = known(id), hov = s.hover === 'd' + id; s.btn('d' + id, 32, y, 916, 92, '', () => { open = id; }); s.text(nm(id), 60, y + 48, 58, k ? INK.white : hov ? INK.white : INK.dim, 'left', 480); for (let j = 0; j < 4; j++) s.rect(580 + j * 52, y + 28, 44, 36, j < k ? INK.green : '#04103f'); s.text(`${k * 25}%`, 924, y + 48, 48, k === 4 ? INK.green : INK.yellow, 'right'); })); return;
+    }
+    const k = known(open), W = 916; s.btn('back', 20, 12, 190, 68, 'BACK', () => { open = null; }, { size: 44 }); s.text(nm(open), 236, 50, 56, INK.yellow, 'left', 500); s.text(`${k * 25}% KNOWN`, 990, 50, 42, k === 4 ? INK.green : INK.dim, 'right');
+    const parts = DOCS[open], sz = 42, line = 54, hs = parts.map((p, i) => (i < k ? 62 + s.para(p[1], 0, 0, W - 40, sz, INK.white, line, true) * line + 34 : 150)), sum = hs.reduce((a, b) => a + b, 0) + (hs.length - 1) * 14; let y = 116;
+    s.scroll('doc', 32, 112, W, 636, sum + 8, () => parts.forEach((p, i) => { s.rect(32, y, W, hs[i], i < k ? INK.deep : '#081040'); s.frame(32, y, W, hs[i], i < k ? INK.line : INK.grey, 4); s.text(i < k ? p[0] : `PART ${i + 1}`, 54, y + 38, 44, i < k ? INK.cyan : INK.grey); if (i < k) s.para(p[1], 54, y + 92, W - 40, sz, INK.white, line); else s.text(i === k ? 'LOCKED. SURVIVE ONE MORE DAY WITH IT.' : 'LOCKED', 54, y + 100, 40, INK.red); y += hs[i] + 14; }), open);
+  }); s.state = () => [open, JSON.stringify(app.profile.docs || {})].join('|'); s.openDoc = (id) => { open = id; s.dirty = true; }; return s;
 }
 /** One of the four TVs at a queue square. kind: map | diff | max | time */
 export function queueScreen(app, qi, kind) {

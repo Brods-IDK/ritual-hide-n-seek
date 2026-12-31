@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { TEX, printAtlas } from './textures.js';
 
 // Static scenery carries baked light in a per-vertex attribute (rgb = light, a = ambient occlusion).
-export const bakeU = { uBake: { value: 1 }, uDirect: { value: 0 }, uSight: { value: new THREE.Color(0, 0, 0) } };
+export const bakeU = { uBake: { value: 1 }, uDirect: { value: 0 }, uSight: { value: new THREE.Color(0, 0, 0) }, uTint: { value: new THREE.Color(1, 1, 1) } };
 export const FONT = '"DotGothic16", monospace';
 
 export function patchStatic(m) {
   m.onBeforeCompile = (s) => {
-    s.uniforms.uBake = bakeU.uBake; s.uniforms.uDirect = bakeU.uDirect; s.uniforms.uSight = bakeU.uSight; // uSight: night vision of the Oni
+    s.uniforms.uBake = bakeU.uBake; s.uniforms.uDirect = bakeU.uDirect; s.uniforms.uSight = bakeU.uSight; s.uniforms.uTint = bakeU.uTint; // uTint: colour of the sky over the fields and the city. uSight: night vision of the Oni
     s.vertexShader = 'attribute vec4 aBake;\nvarying vec4 vBake;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBake = vec4(aBake.rgb * aBake.rgb * 4.0, aBake.a);');
-    s.fragmentShader = 'uniform float uBake; uniform float uDirect; uniform vec3 uSight;\nvarying vec4 vBake;\n' + s.fragmentShader
+    s.fragmentShader = 'uniform float uBake; uniform float uDirect; uniform vec3 uSight, uTint;\nvarying vec4 vBake;\n' + s.fragmentShader
       .replace('#include <lights_fragment_end>', `
         #if defined( RE_IndirectDiffuse )
           irradiance = vec3(0.0);
@@ -20,7 +20,7 @@ export function patchStatic(m) {
         #include <lights_fragment_end>
         reflectedLight.directDiffuse *= uDirect * (0.45 + 0.55 * vBake.a);
         reflectedLight.directSpecular *= 0.3 + 0.7 * vBake.a;
-        reflectedLight.indirectDiffuse += (vBake.rgb * uBake + uSight * vBake.a * (0.3 + 0.7 * saturate(dot(normal, normalize(vViewPosition))))) * diffuseColor.rgb;`);
+        reflectedLight.indirectDiffuse += (vBake.rgb * uTint * uBake + uSight * vBake.a * (0.3 + 0.7 * saturate(dot(normal, normalize(vViewPosition))))) * diffuseColor.rgb;`);
   };
   m.customProgramCacheKey = () => 'static'; return m;
 }

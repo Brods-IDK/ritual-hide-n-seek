@@ -33,6 +33,20 @@ VR only works over HTTPS (or `localhost`).
 | Flashlight | B or Y, or grab it from your chest | F |
 | Push to talk (if chosen) | X | T |
 | Leave a round | Hold the left stick down | Hold Backspace |
+| Scroll a TV | Hold the trigger on it and move or tilt the controller up or down | Mouse wheel |
+
+In Survival Of The Fittest:
+
+| | VR | Keyboard |
+|---|---|---|
+| Pick up an item | Grip it, or point at it and pull the trigger | E or click |
+| Take an item from your waist | Reach for it with the right hand and hold grip | 1, 2, 3, 4 or the mouse wheel |
+| Shoot | Trigger | Click |
+| Hit with a weapon | Swing your arm | Click |
+| Eat, drink, heal | Hold it to your mouth, or trigger | Click |
+| Board up a doorway | Boards in hand, point at the doorway, trigger | Click |
+| Take a layer of boards down | Empty hand, point at the doorway, trigger | R |
+| Drop an item | A | G |
 
 As the Oni:
 
@@ -85,6 +99,20 @@ In both games the Oni is 2.5% faster than the hiders, its screen is black until 
 | El Silbon | 1050 | Puts one player at a time in the sack: pick them up, then use the ability. They die after 10 seconds. If somebody else comes near before that, a muffled scream gives it away. In Ritual n' Seek, whoever it catches goes into the sack by itself |
 | Yokai | 1250 | Every plush spits a beam and nobody is taken, so nobody knows who it is. It gets the head start like everybody else and looks like a normal player, but cannot kill. After the head start the ability turns it into the Oni, for good |
 
+## Survival Of The Fittest
+
+Choose it on the TV in the Game Modes room or on the Game Modes page of the main TV. Its lobby has a main room, a Documents room and a room with two queue squares. The five TVs set the players (1 to 8), the starting difficulty, the preparation time (1:00 to 2:30), the size of the map and the map: a wheat field with barns or an abandoned city. The READY tape starts a 15 second countdown.
+
+- **Preparation** is safe. Search the buildings for weapons, heals, food, water, ammo and boards. You carry four items on your waist. New items appear every morning.
+- **Day (1:30) and night (1:00):** the Onis come, always outside. They do 10 to 25 damage per hit. Wheat hides you, a flashlight at night gives you away. Guns reload by themselves while you have ammo.
+- **Barricades** take up to three layers for each doorway.
+- **Health, food and water** start at 100. Food drops by 1 every 22.5 seconds and water every 20. At 0 they cost you health.
+- **Falling:** if anybody lasts until dawn, the fallen come back with 60 health. The game ends when everybody is down.
+- **Beating an Oni** sends it away for 40, 30 or 20 seconds, depending on the difficulty.
+- **Every 7 days** the difficulty rises one step, up to Hard, and one more Oni comes, up to all eight. The same Oni never comes twice on one day.
+- **Yen:** 60, 80 or 100 for each day you survive (Easy, Normal, Hard), plus 10 for each Oni you beat.
+- **Documents:** surviving a day with an Oni opens another 25% of its document. The strengths and weaknesses in there are real.
+
 ## Changing things
 
 | File | What is in it |
@@ -95,6 +123,10 @@ In both games the Oni is 2.5% faster than the hiders, its screen is black until 
 | `shared/oni.js`, `shared/match.js` | Oni behaviour, the order of the steps |
 | `shared/onimatch.js`, `shared/vote.js` | The Be The Oni rules and the voting |
 | `client/src/items.js`, `furniture.js`, `tools/bake-models.mjs`, `tools/bake-onis.mjs` | The 3D models |
+| `shared/survival.js` | Survival items, Onis, documents, timers and yen |
+| `shared/survmaps.js`, `shared/survnav.js` | The survival lobby, the wheat field and the city, and how Onis find their way |
+| `shared/survmatch.js`, `shared/hunter.js` | The survival rules and Oni behaviour |
+| `client/src/survivalview.js`, `survscenery.js`, `daysky.js`, `gear.js` | What survival looks like |
 | `client/src/gore.js`, `client/src/flesh.js` | Blood, severed parts and bodies |
 | `public/last.mp3` | The last hider music. Replace the file to change the song |
 
@@ -102,7 +134,7 @@ After changing maps or furniture run `npm run light` (a few minutes). After chan
 
 ## Good to know
 
-- Yen, cosmetics and settings are saved in each player's browser, not on the server, so a determined player could give themselves yen.
+- Yen, cosmetics, documents and settings are saved in each player's browser, not on the server, so a determined player could give themselves yen.
 - Voice goes directly between players. On some strict networks (some mobile or school networks) it needs a TURN server, which is not included.
 - Everyone in a room is connected to everyone else for voice, so a full Be The Oni lobby of 15 uses a lot of upload.
 - `public/last.mp3` was supplied by the owner of this project. Check that you may share it before you publish your own copy.

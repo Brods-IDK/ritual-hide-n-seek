@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { buildStatic, lampsOf } from './architecture.js';
 import { MAT } from './materials.js';
 import { buildWorld } from '../../shared/world.js';
-import { PLACES } from '../../shared/onimaps.js';
+import { PLACES } from '../../shared/places.js';
 import { skyFor } from './sky.js';
 import { Collision } from './physics.js';
 export async function asset(name) { if (globalThis.ASSETS?.[name]) { const s = atob(globalThis.ASSETS[name]), b = new Uint8Array(s.length); for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i); return b.buffer; } const r = await fetch(name); if (!r.ok) throw new Error(name + ' ' + r.status); return r.arrayBuffer(); }
 /** Builds a place: meshes, collision, and which floor to draw. */
 export async function loadPlace(id) {
+  if (!PLACES[id]) return (await import('./survscenery.js')).loadWild(id);
   const lit = /lobby$/.test(id), world = buildWorld(PLACES[id]), bake = new Uint8Array(await asset(`light-${id}.bin`)), b = buildStatic(world, { lit }); await new Promise((r) => setTimeout(r)); const geo = b.finish(bake), group = new THREE.Group(), parts = {}, H = world.H, sky = world.def.outdoor || world.def.sky ? skyFor(world) : null; if (sky) group.add(sky.group);
   for (const k in geo) { const [m, f] = k.split('@'), o = new THREE.Mesh(geo[k], MAT[m]); o.castShadow = !lit && !['glass', 'glow', 'blade'].includes(m); o.receiveShadow = !lit && m !== 'glow'; o.matrixAutoUpdate = false; const key = f || '0'; if (!parts[key]) { parts[key] = new THREE.Group(); parts[key].userData = { f: parseInt(key), s: key.replace(/\d/g, '') }; group.add(parts[key]); } parts[key].add(o); }
   const stairRooms = new Set(world.rooms.filter((r) => world.stairs.some((s) => s.x0 >= r.r[0] && s.x1 <= r.r[2] && s.z0 >= r.r[1] && s.z0 < r.r[3])).map((r) => r.id));
