@@ -52,10 +52,10 @@ test("the Oni of Ritual n' Seek walks with the left stick, upright, and does not
   input.L.stick = [0, 0]; p.form(); p.spawn(7.6, 0, 5.35, 0); for (let i = 0; i < 300; i++) p.update(1 / 72); assert.ok(p.head.pos.y < 0.75, 'back to monkey size ' + p.head.pos.y);
 });
 
-/** metres per second while swinging along an endless floor */
-function pace(form, style, mult = 1, secs = 4) { const { p, input } = vrRig([{ x0: -500, x1: 500, y0: -1, y1: 0, z0: -500, z1: 500, tag: 'floor' }], 0, 0); p.form(form); p.mult = mult; p.spawn(0, 0, 0, 0); for (const h of [input.L, input.R]) h.pos.y = 1.1; for (let i = 0; i < 100; i++) p.update(1 / 72); for (let i = 0; i < 72; i++) { swing(input, i / 72, style); p.update(1 / 72); } const z = p.head.pos.z; for (let i = 72; i < 72 * (secs + 1); i++) { swing(input, i / 72, style); p.update(1 / 72); } return Math.abs(p.head.pos.z - z) / secs; }
-test('Go Seek in VR: the giant Oni is 2.5% faster than the hiders for the same swings', () => {
-  let h = 0, o = 0; for (const hz of [1.1, 1.4, 1.8, 2.2]) for (const sw of [0.26, 0.34, 0.4]) { h += pace(ONI.SWING.hider, { hz, sw }); o += pace({ scale: ONI.SCALE, ...ONI.SWING.oni }, { hz, sw }); } assert.ok(o / h > 1.01 && o / h < 1.04, 'ratio ' + (o / h).toFixed(3));
+/** one push with both hands, then let go: the speed it leaves you with */
+function launch(form, secs) { const { p, input } = vrRig([{ x0: -500, x1: 500, y0: -1, y1: 0, z0: -500, z1: 500, tag: 'floor' }], 0, 0), set = (y, z) => { input.L.pos.set(-0.2, y, z); input.R.pos.set(0.2, y, z); }; p.form(form); set(1.1, -0.35); p.spawn(0, 0, 0, 0); for (let i = 0; i < 100; i++) p.update(1 / 72); for (let i = 1; i <= 14; i++) { set(1.1 - (0.62 * i) / 14, -0.35); p.update(1 / 72); } const n = Math.round(secs * 72); for (let i = 1; i <= n; i++) { set(0.48, -0.35 + (0.65 * i) / n); p.update(1 / 72); } set(1, -0.1); p.update(1 / 72); return p.vel.length(); }
+test('Go Seek in VR: a push sends the giant Oni off 2.5% faster than the same push sends a hider', () => {
+  for (const s of [0.4, 0.3, 0.22, 0.14]) { const h = launch(ONI.SWING.hider, s), o = launch({ scale: ONI.SCALE, ...ONI.SWING.oni }, s); assert.ok(o / h > 1.01 && o / h < 1.05, `${s} s: ${h.toFixed(2)} and ${o.toFixed(2)}`); }
 });
 test('walking: the Oni is 2.5% faster, and effects change the speed', () => {
   const go = (form, mult = 1) => { const { p, input } = vrRig([{ x0: -500, x1: 500, y0: -1, y1: 0, z0: -500, z1: 500, tag: 'floor' }], 0, 0); input.vr = false; input.head.pos.set(0, 0.62, 0); p.form(form); p.mult = mult; p.spawn(0, 0, 0, 0); input.keys.add('KeyW'); for (let i = 0; i < 72; i++) p.update(1 / 72); const z = p.head.pos.z; for (let i = 0; i < 144; i++) p.update(1 / 72); return Math.abs(p.head.pos.z - z) / 2; };

@@ -43,7 +43,7 @@ As the Oni:
 | Search a hiding place | Point and pull the trigger | Look and click |
 | Rip off a head (Go Seek) | Grip a player, grip the head with the other hand, pull your hands apart | Look at a glowing player and click |
 | Rip off an arm (Go Seek) | Grip a player, grip the shoulder with the other hand, pull | Look at a glowing player and press R |
-| Use the Oni's ability | B or Y | Q |
+| Use the Oni's ability (Be The Oni) | Either trigger | Q |
 
 ## Starting a round
 
@@ -69,7 +69,7 @@ In both games the Oni is 2.5% faster than the hiders, its screen is black until 
 
 - The Oni can rip off heads and arms. A hider can go on with one arm. Losing the second one is the end.
 - Every 45 seconds a ping shows everyone through the walls: the Oni in red, the hiders in white.
-- When one hider is left (of two or more), the clock is set to 1:30, pings come every 15 seconds and the music starts.
+- As soon as only one hider is left (also when a round starts with just two players), the clock is set to 1:30, pings come every 15 seconds and the music starts.
 - Yen: hiders 125 for surviving, 175 for surviving as the last one, the Oni 150 for getting everyone, 15 for losing.
 
 **The Onis.** Each one needs the one before it. They only count in Be The Oni. The Oni skins in the Cosmetics room are only for Regular, and only you see yours.
@@ -79,9 +79,11 @@ In both games the Oni is 2.5% faster than the hiders, its screen is black until 
 | Oni | free | None |
 | Ghoul | 750 | Eats a player it holds: 15% faster for 2.5 seconds, then a 35 second wait |
 | Yurei | 800 | 1% faster with every kill until the round ends |
-| Banshee | 850 | Screech: players nearby get blurry sight and are 15% slower for 2.75 seconds, the others are pinged for the Banshee. 30 second wait |
+| Banshee | 850 | Screech: players nearby get blurry sight and are 15% slower for 2.75 seconds, the others are pinged for the Banshee. 45 second wait |
 | Wraith | 875 | Lets out the soul of a player it killed, which floats towards the nearest player for 1.75 seconds |
 | Gashadokuro | 1000 | No footsteps, but the screen of players nearby turns red. 1.5% faster with every kill |
+| El Silbon | 1050 | Puts one player at a time in the sack: pick them up, then use the ability. They die after 10 seconds. If somebody else comes near before that, a muffled scream gives it away. In Ritual n' Seek, whoever it catches goes into the sack by itself |
+| Yokai | 1250 | Every plush spits a beam and nobody is taken, so nobody knows who it is. It gets the head start like everybody else and looks like a normal player, but cannot kill. After the head start the ability turns it into the Oni, for good |
 
 ## Changing things
 

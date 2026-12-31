@@ -28,13 +28,18 @@ export function cutPose(kind, t, bath, counter) {
 export function seat(slot, yaw) { return { pos: V(slot.to[0], slot.to[1] + 0.002, slot.to[2]), rot: [0, yaw + Math.PI, 0] }; }
 
 // ---- Be The Oni. The same scene, with four seconds in the middle where one plush takes its owner.
-export const CUES_BEAM = [[6.0, 'beam'], [6.9, 'gasp'], [7.1, 'suck'], [8.9, 'gulped']], SAY = [6.9, 8.4, 9.9];
-export const cuesOni = (go) => [...CUES1.filter((c) => c[0] < 6), ...CUES_BEAM, ...(go ? [] : CUES1.filter((c) => c[0] >= 6).map(([t, s]) => [t + 4, s]))], cuesLost = [...CUES2.filter((c) => c[0] < 6.9), ...SAY.map((t) => [t, 'ilost'])];
-/** o.warp: shrink the whole body towards a point. o.gone: this player is inside the plush now */
-export function oniCut(kind, t, bath, counter, { go, oni }) {
+export const CUES_BEAM = [[6.0, 'beam'], [6.9, 'gasp'], [7.1, 'suck'], [8.9, 'gulped']], CUES_ALL = [[6.0, 'beam'], [6.9, 'gasp'], [7.6, 'heart'], [8.5, 'heart'], [9.3, 'gulped']], SAY = [6.9, 8.4, 9.9];
+export const cuesOni = (go, all) => [...CUES1.filter((c) => c[0] < 6), ...(all ? CUES_ALL : CUES_BEAM), ...(go ? [] : CUES1.filter((c) => c[0] >= 6).map(([t, s]) => [t + 4, s]))], cuesLost = [...CUES2.filter((c) => c[0] < 6.9), ...SAY.map((t) => [t, 'ilost'])];
+/** all: a Yokai is about. Every plush spits its beam, and nobody is taken.
+ *  o.warp: shrink the whole body towards a point. o.gone: this player is inside the plush now */
+export function oniCut(kind, t, bath, counter, { go, oni, all }) {
   const up = V(0, 1, 0);
   if (kind === 'cut1') {
     if (t < 6) return cutPose('cut1', t, bath, counter); const E = 10;
+    if (all && (go || t < E)) {
+      const o = cutPose('cut1', 5.95, bath, counter), k = ss(6.1, 6.6, t) * (1 - ss(E - 0.7, E, t)), at = (r, y, f) => V(r, y, -f).applyAxisAngle(up, o.yaw).add(V(bath.stand[0], 0, bath.stand[2])), j = (n) => 0.03 * Math.sin(t * 19 + n + bath.stand[0] * 7) * k, P = o.plush.pos, m = ss(6, 6.3, t) * (1 - ss(8.9, 9.4, t));
+      o.L.pos.lerp(at(-0.27 + j(1), 0.84 + j(2), 0.26), k); o.R.pos.lerp(at(0.27 + j(3), 0.87 + j(4), 0.25), k); if (t > 6.2) o.heldR = 'none'; o.back = 0.1 * k; o.head.add(V(0, 0.03 * k, o.back).applyAxisAngle(up, o.yaw)); o.chest = o.head.clone().add(V(0, -0.24, 0)); P.x += 0.012 * m * Math.sin(t * 61); P.z += 0.012 * m * Math.sin(t * 53); P.y += 0.05 * m; return o;
+    }
     if (go || t < E || oni) {
       const o = cutPose('cut1', 5.95, bath, counter), k = ss(6.1, 6.6, t) * (go || oni ? 1 : 1 - ss(E - 0.6, E, t)), at = (r, y, f) => V(r, y, -f).applyAxisAngle(up, o.yaw).add(V(bath.stand[0], 0, bath.stand[2])), P = o.plush.pos;
       if (oni) {

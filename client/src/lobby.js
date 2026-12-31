@@ -69,7 +69,7 @@ export class OniLobby extends Base {
     for (const x of v.three) for (const d of [-0.5, 0.5]) this.item('remote', V(x + d, 0.256, 1.35), 0.2 * Math.sign(d));
     this.sets = []; const row = (key, xs, list, stage, game2) => list.forEach((o, i) => { const t = this.tv(['walnut', 'red', 'black', 'cream'][(i + (stage === 'map' ? 1 : 0)) % 4], 1.62, xs[i], v.y, v.z, 0, voteScreen(game, stage, game2, o), 0.62); t.key = key; t.opt = o; t.k = 0; t.on = false; t.o.visible = false; this.sets.push(t); });
     row('mode', v.two, Object.keys(GAMES), 'mode'); for (const [id, q] of Object.entries(GAMES)) row('map' + id, q.maps.length > 2 ? v.three : v.two, q.maps, 'map', id);
-    const O = ONI_LOBBY.onis; this.stageAt = [O.stage[0], 0, O.stage[1]]; this.monsters = MONSTERS.map((m, i) => { const t = this.tv(['red', 'walnut', 'black', 'cream', 'black', 'gold'][i], 1.5, O.x[i], O.y, O.z, 0, monsterScreen(game, m), 0.62); t.opt = m.id; return t; }); for (const x of [20.2, 24.2, 28.2]) this.item('remote', V(x, 0.256, 1.2), 0.2);
+    const O = ONI_LOBBY.onis; this.stageAt = [O.stage[0], 0, O.stage[1]]; this.monsters = MONSTERS.map((m, i) => { const t = this.tv(['red', 'walnut', 'black', 'cream', 'black', 'gold', 'walnut', 'red'][i], 1.36, O.x[i], O.y, O.z, 0, monsterScreen(game, m), 0.62); t.opt = m.id; return t; }); for (const x of [20.2, 24.2, 28.2]) this.item('remote', V(x, 0.256, 1.2), 0.2);
   }
   /** a photograph of each monster for its TV, taken once the models are here */
   #portraits() {
@@ -78,7 +78,7 @@ export class OniLobby extends Base {
   }
   /** the Oni room: whichever one you look at stands in the circle */
   #onis(dt) {
-    const g = this.g, me = g.player.head.pos; if (me.x < 17.4) { if (this.model) this.model.root.visible = false; return; } if (!this.shot && onisReady()) { this.shot = true; this.#portraits(); } const id = g.monsterPick || g.profile.cos.monster; if (this.model?.pick !== id && onisReady()) { this.model?.dispose(); this.model = new OniView({ bathCenter: [0, 0, 0] }, { look: id }); this.model.pick = id; this.model.root.traverse((o) => { o.castShadow = false; }); this.group.add(this.model.root); g.sound.play('growl', V(...this.stageAt)); } const o = this.model; if (!o) return; o.root.visible = true; const [x, , z] = this.stageAt; o.see([x, 0.02, z, Math.PI + 0.7 * Math.sin(g.time * 0.45) + Math.atan2(me.x - x, me.z - z) * 0.5, 'patrol', '', -1]); o.update(dt);
+    const g = this.g, me = g.player.head.pos; if (me.x < 17.4) { if (this.model) this.model.root.visible = false; return; } if (!this.shot && onisReady()) { this.shot = true; this.#portraits(); } const id = g.monsterPick || g.profile.cos.monster; if (this.model?.pick !== id && onisReady()) { this.model?.dispose(); this.model = new OniView({ bathCenter: [0, 0, 0] }, { look: id, legless: true }); this.model.pick = id; this.model.root.traverse((o) => { o.castShadow = false; }); this.group.add(this.model.root); g.sound.play('growl', V(...this.stageAt)); } const o = this.model; if (!o) return; o.root.visible = true; const [x, , z] = this.stageAt; o.see([x, 0.02, z, Math.PI + 0.7 * Math.sin(g.time * 0.45) + Math.atan2(me.x - x, me.z - z) * 0.5, 'patrol', '', -1]); o.update(dt);
   }
   update(dt) {
     const g = this.g, v = g.vote; this.#onis(dt); this.things(dt); const show = v.stage === 'mode' ? 'mode' : 'map' + v.game;

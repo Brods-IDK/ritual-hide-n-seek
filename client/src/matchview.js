@@ -85,7 +85,7 @@ export class MatchView {
   script(id) { if (!this.phase.startsWith('cut')) return null; const p = this.pl.get(id); if (!p || p.caught) return null; return this._cut(this.phase, this.t, p); }
   /** where a player's plush lies when nobody is holding it */
   _lies(p) {
-    if (this.go || this.phase === 'ritual' || this.phase === 'cut1' || (p.oni && this.phase !== 'cut2' && this.phase !== 'return')) { const s = this.baths[p.slot], b = V(...(s.rest || s.water)); return { pos: b.setY(b.y - 0.065 + 0.008 * Math.sin(this.g.time * 2 + p.slot)), rot: [Math.PI / 2 - 0.12, p.slot * 1.1 + 0.05 * Math.sin(this.g.time * 0.6), 0] }; }
+    if (this.go || this.phase === 'ritual' || this.phase === 'cut1' || (p.oni && !this.mon.mask && this.phase !== 'cut2' && this.phase !== 'return')) { const s = this.baths[p.slot], b = V(...(s.rest || s.water)); return { pos: b.setY(b.y - 0.065 + 0.008 * Math.sin(this.g.time * 2 + p.slot)), rot: [Math.PI / 2 - 0.12, p.slot * 1.1 + 0.05 * Math.sin(this.g.time * 0.6), 0] }; }
     const s = this.counters[p.slot]; return seat({ to: s.rest || s.top }, Math.atan2(-(s.top[0] - s.stand[0]), -(s.top[2] - s.stand[2])));
   }
   update(dt) {

@@ -83,7 +83,7 @@ export const ONI_LOBBY = {
   // where the voting TVs stand: two for a pair of choices, three for the maps of Ritual n' Seek
   vote: { z: -1.24, y: 0.42, two: [10.4, 14.0], three: [9.2, 12.2, 15.2] },
   // the TVs of the Oni room, and where the one you picked stands
-  onis: { z: -1.24, y: 0.42, x: [19.25, 21.23, 23.21, 25.19, 27.17, 29.15], stage: [24.2, 5.2] },
+  onis: { z: -1.24, y: 0.42, x: [18.95, 20.45, 21.95, 23.45, 24.95, 26.45, 27.95, 29.45], stage: [24.2, 5.2] },
 };
 export const GO_LIST = [MANSION, GRAVEYARD, SCHOOL];
 export const ALL_MAPS = { ...MAPS, mansion: MANSION, graveyard: GRAVEYARD, school: SCHOOL };

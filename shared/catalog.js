@@ -47,6 +47,8 @@ export const CATALOG = {
     { id: 'banshee', name: 'Banshee', price: 600 },
     { id: 'wraith', name: 'Wraith', price: 800 },
     { id: 'gasha', name: 'Gashadokuro', price: 1000 },
+    { id: 'silbon', name: 'El Silbon', price: 1150 },
+    { id: 'yokai', name: 'Yokai', price: 1300 },
   ],
 };
 /** Be The Oni only: what you turn into. Each one must be bought before the next (needs). The ids are also the models. */
@@ -54,9 +56,11 @@ export const MONSTERS = [
   { id: 'akaoni', name: 'Oni', price: 0, needs: null, power: null, text: ['NO SPECIAL ABILITIES.', 'JUST AN ONI.'] },
   { id: 'ghoul', name: 'Ghoul', price: 750, needs: 'akaoni', power: 'EAT', cool: 35, fast: 1.15, time: 2.5, text: ['EAT A PLAYER YOU PICKED UP:', '+15% SPEED FOR 2.5 SECONDS.', 'COOLDOWN 35 SECONDS.'] },
   { id: 'yurei', name: 'Yurei', price: 800, needs: 'ghoul', power: null, perKill: 0.01, text: ['EVERY KILL MAKES YOU', '1% FASTER UNTIL THE', 'ROUND ENDS.'] },
-  { id: 'banshee', name: 'Banshee', price: 850, needs: 'yurei', power: 'SCREECH', cool: 30, range: 10, slow: 0.85, time: 2.75, show: 3, text: ['SCREECH: PLAYERS NEARBY GO', 'BLURRY AND 15% SLOWER.', 'PLAYERS FAR AWAY ARE PINGED.'] },
+  { id: 'banshee', name: 'Banshee', price: 850, needs: 'yurei', power: 'SCREECH', cool: 45, range: 10, slow: 0.85, time: 2.75, show: 3, text: ['SCREECH: PLAYERS NEARBY GO', 'BLURRY AND 15% SLOWER.', 'PLAYERS FAR AWAY ARE PINGED.'] },
   { id: 'wraith', name: 'Wraith', price: 875, needs: 'banshee', power: 'SOUL', cool: 0, time: 1.75, speed: 2.4, text: ['TAKE THE SOUL OF A PLAYER', 'YOU KILLED. IT LEADS YOU', 'TO THE NEAREST ONE.'] },
   { id: 'gasha', name: 'Gashadokuro', price: 1000, needs: 'wraith', power: null, perKill: 0.015, silent: true, range: 11, text: ['NO FOOTSTEPS. PLAYERS SEE', 'RED WHEN YOU ARE NEAR.', '1.5% FASTER PER KILL.'] },
+  { id: 'silbon', name: 'El Silbon', price: 1050, needs: 'gasha', power: 'SACK', cool: 0, time: 10, range: 9, text: ['STUFF A PLAYER IN YOUR SACK.', 'THEY DIE IN 10 SECONDS, AND', 'SCREAM IF SOMEONE IS NEAR.'] },
+  { id: 'yokai', name: 'Yokai', price: 1250, needs: 'silbon', power: 'TRANSFORM', cool: 0, mask: true, text: ['NOBODY KNOWS IT IS YOU.', 'TRANSFORM WHEN YOU LIKE.', 'THERE IS NO WAY BACK.'] },
 ];
 export const monster = (id) => MONSTERS.find((m) => m.id === id) || MONSTERS[0];
 export const CATEGORY_NAMES = { wear: 'MACAQUE', glass: 'SALT WATER GLASS', tv: 'BOX TV', knife: 'RITUAL KNIFE', plush: 'STUFFED ANIMAL', oni: 'REGULAR ONI' };

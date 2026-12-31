@@ -22,7 +22,7 @@ export const ONI = {
   BEAM_AT: 6, BEAM_LEN: 4,                            // when the plush spits its beam, and for how long
   GATHER: 15,                                          // Go Seek waits this long at most for slow devices to load the map
   CUT1: 17, GO_CUT: 10.2, SEARCH: 1.6, HOLD: 9, SCALE: 1.75,
-  SWING: { hider: { boost: 2.1, top: 1.3 }, oni: { boost: 0.6, top: 1.3325 } }, WALK: { ritual: 2.7, goseek: 3.5 }, FASTER: 1.025,   // hiders' base speed in each game; the Oni is 2.5% faster
+  SWING: { hider: { boost: 2.1, top: 1.3 }, oni: { boost: 1.23, top: 1.3325 } }, WALK: { ritual: 2.7, goseek: 3.5 }, FASTER: 1.025,   // hiders' base speed in each game; the Oni is 2.5% faster. Its swings: 2.1 * 1.025 / 1.75, so that one push launches it 2.5% faster too
   PING: 45, PING_LAST: 15, PING_SHOW: 4,               // Go Seek: seconds between pings, and how long one shows everybody
   LAST: 90,                                            // Go Seek: the clock when one hider is left
   YEN: { win: 125, last: 175, oni: 150, lose: 15 },    // Go Seek rewards

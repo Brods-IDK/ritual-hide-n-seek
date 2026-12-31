@@ -111,7 +111,7 @@ export class Player {
   }
   /** Desktop players still have arms: they knuckle-walk, and the right hand rises to hold or point. */
   #idleHands(dt, speed) {
-    const o = this.phase; this.phase += dt * (2 + speed * 3.4) * (speed > 0.2 ? 1 : 0); if (this.grounded && speed > 0.4 && Math.floor(o / Math.PI) !== Math.floor(this.phase / Math.PI)) this.onTap?.(Math.floor(this.phase / Math.PI) % 2 ? 'L' : 'R', this.rig.position);
+    const o = this.phase; this.phase += dt * (2 + speed * 3.4) * (speed > 0.2 ? 1 : 0); if (this.grounded && speed > 0.4 && Math.floor(o / Math.PI) !== Math.floor(this.phase / Math.PI)) { const s = Math.floor(this.phase / Math.PI) % 2 ? 'L' : 'R'; this.onTap?.(s, _d.copy(this[s].pos).setY(this.rig.position.y)); }
     this.reach += ((this.wantReach ? 1 : 0) - this.reach) * Math.min(1, dt * 9); const e = this.in.look.pitch;
     for (const [h, s] of [[this.L, -1], [this.R, 1]]) {
       const w = Math.min(1, speed / 2), c = this.phase + (s > 0 ? Math.PI : 0); _a.set(s * 0.2, -0.57 + 0.12 * w * Math.max(0, Math.sin(c)), -0.16 - 0.17 * w * Math.cos(c)); _b.set(s * 0.17, -0.17, -0.42).applyAxisAngle(_c.set(1, 0, 0), e); const r = s > 0 ? this.reach : this.reachL || 0; _a.lerp(_b, r).multiplyScalar(this.tall ? 1.25 : this.scale);

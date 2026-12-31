@@ -7,7 +7,7 @@ import { Vote } from './vote.js';
 import { DIFFICULTIES, MAX_PLAYERS, QUEUE_COUNTDOWN, TIMES } from './config.js';
 import { cleanColor, cleanCosmetics, cleanName } from './catalog.js';
 
-const fin = (a, n) => Array.isArray(a) && a.length === n && a.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e3);
+const fin = (a, n) => Array.isArray(a) && a.length === n && a.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 5e3);
 const freshQueue = (id) => ({ id, host: null, map: null, diff: 1, max: MAX_PLAYERS, time: 180, ready: false, left: QUEUE_COUNTDOWN, members: [], waiting: 0 });
 
 export class Room {

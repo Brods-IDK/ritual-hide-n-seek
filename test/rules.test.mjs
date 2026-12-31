@@ -4,7 +4,7 @@ import { MAP_LIST, MAPS, LOBBY } from '../shared/maps.js';
 import { buildWorld, roomAt } from '../shared/world.js';
 import { MANSION, GRAVEYARD, ONI_LOBBY } from '../shared/onimaps.js';
 import { SCHOOL } from '../shared/school.js';
-import { MONSTERS, cleanCosmetics, monster } from '../shared/catalog.js';
+import { CATALOG, MONSTERS, cleanCosmetics, monster } from '../shared/catalog.js';
 import { Nav } from '../shared/nav.js';
 import { mapWorld } from '../shared/match.js';
 import { Room } from '../shared/room.js';
@@ -104,4 +104,4 @@ test('garbage input is ignored', () => {
   const { r, at } = lobby(1); at('p0', NaN, 1, 1); r.message('p0', { t: 'pose', p: 'x' }); r.message('p0', { t: 'q', q: 99 }); r.message('p0', { t: 'rtc', to: 'nobody' }); r.message('p0', null); r.message('nobody', { t: 'pose' }); r.tick(0.05);
 });
 
-test('each Oni needs the one before it, at the agreed prices', () => { assert.deepEqual(MONSTERS.map((m) => [m.name, m.price]), [['Oni', 0], ['Ghoul', 750], ['Yurei', 800], ['Banshee', 850], ['Wraith', 875], ['Gashadokuro', 1000]]); MONSTERS.forEach((m, i) => assert.equal(m.needs, i ? MONSTERS[i - 1].id : null)); assert.equal(cleanCosmetics({ monster: 'x' }).monster, 'akaoni'); assert.equal(cleanCosmetics({ oni: 'ghoul' }).monster, 'akaoni', 'the regular skin does not change the monster'); assert.equal(monster('gasha').silent, true); });
+test('each Oni needs the one before it, at the agreed prices', () => { assert.deepEqual(MONSTERS.map((m) => [m.name, m.price]), [['Oni', 0], ['Ghoul', 750], ['Yurei', 800], ['Banshee', 850], ['Wraith', 875], ['Gashadokuro', 1000], ['El Silbon', 1050], ['Yokai', 1250]]); assert.deepEqual(CATALOG.oni.slice(-2).map((i) => [i.name, i.price]), [['El Silbon', 1150], ['Yokai', 1300]]); assert.deepEqual(CATALOG.oni.map((i) => i.id), MONSTERS.map((m) => m.id)); MONSTERS.forEach((m, i) => assert.equal(m.needs, i ? MONSTERS[i - 1].id : null)); assert.equal(cleanCosmetics({ monster: 'x' }).monster, 'akaoni'); assert.equal(cleanCosmetics({ oni: 'ghoul' }).monster, 'akaoni', 'the regular skin does not change the monster'); assert.equal(monster('gasha').silent, true); });

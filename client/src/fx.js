@@ -16,8 +16,8 @@ export const glowMaterial = (c) => new THREE.ShaderMaterial({ vertexShader: GV, 
 
 /** The red beam a plush spits out: a wavering ribbon of light with a hot core. */
 export class RedBeam {
-  constructor(scene) {
-    this.N = 40; this.K = 10; const V2 = this.N * (this.K + 1) * 2, g = this.geo = new THREE.BufferGeometry(); this.p = new Float32Array(V2 * 3); const uv = new Float32Array(V2 * 3), I = []; let o = 0;
+  constructor(scene, N = 40, K = 10) {
+    this.N = N; this.K = K; const V2 = this.N * (this.K + 1) * 2, g = this.geo = new THREE.BufferGeometry(); this.p = new Float32Array(V2 * 3); const uv = new Float32Array(V2 * 3), I = []; let o = 0;
     for (let l = 0; l < 2; l++) for (let i = 0; i < this.N; i++) for (let k = 0; k <= this.K; k++, o++) { uv.set([i / (this.N - 1), k / this.K, l], o * 3); if (i < this.N - 1 && k < this.K) { const b = o + this.K + 1; I.push(o, o + 1, b, b, o + 1, b + 1); } }
     g.setAttribute('position', new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('n3', new THREE.BufferAttribute(this.n = new Float32Array(V2 * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('q', new THREE.BufferAttribute(uv, 3)); g.setIndex(I);
     this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, k: { value: 1 }, len: { value: 1 } }, vertexShader: 'attribute vec3 n3, q; varying vec3 u, n, v; void main(){ u = q; vec4 p = modelViewMatrix * vec4(position, 1.0); n = normalMatrix * n3; v = -p.xyz; gl_Position = projectionMatrix * p; }',

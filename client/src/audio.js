@@ -64,19 +64,27 @@ export class Sound {
       case 'rip': for (let i = 0; i < 6; i++) n(0.07, { f: 1500 + i * 260, q: 2, g: 0.5, at: i * 0.035, ref: 2 }); n(0.4, { f: 700, f1: 2400, q: 0.8, g: 0.8, ref: 2 }); t(160, 50, 0.3, { g: 0.7, at: 0.16, ref: 2 }); t(420, 980, 0.12, { type: 'square', g: 0.12, at: 0.3, ref: 2 }); break;
       case 'moan': for (const [f, d] of [[196, 0], [233, 0.1], [294, 0.2]]) t(f, f * 0.72, 2.2, { type: 'triangle', g: 0.12, a: 0.5, at: d, ref: 1.6 }); n(2, { f: 620, f1: 320, q: 6, g: 0.6, a: 0.5, ref: 1.6 }); break;
       case 'ilost': this.lost(pos); break;
+      case 'bag': n(0.5, { f: 900, f1: 300, q: 0.7, g: 0.7, a: 0.05, ref: 2 }); n(0.3, { f: 2200, f1: 1200, q: 0.8, g: 0.3, a: 0.1, at: 0.2, ref: 2 }); t(120, 50, 0.2, { g: 0.6, at: 0.42, ref: 2 }); this.whistle(pos); break;
+      case 'muffled': { const s = 0.94 + Math.random() * 0.14; for (const [f, g] of [[330, 0.5], [660, 0.22], [990, 0.07]]) { t(f * s, f * s * 1.45, 0.3, { type: 'triangle', g, a: 0.09, ref: 4 }); t(f * s * 1.45, f * s * 0.95, 1.0, { type: 'triangle', g, a: 0.03, at: 0.27, ref: 4 }); } n(1.2, { f: 420, f1: 330, q: 1.6, g: 0.8, a: 0.12, ref: 4 }); for (let i = 0; i < 3; i++) n(0.1, { f: 190, q: 0.8, g: 0.8, at: 0.2 + i * 0.3 + Math.random() * 0.1, ref: 3 }); break; }   // through thick cloth: no highs left, and somebody kicking
+      case 'crunch': for (let i = 0; i < 7; i++) { const q = i * 0.09 + Math.random() * 0.04; n(0.05, { f: 1500 + Math.random() * 900, q: 1.1, g: 0.85, at: q, ref: 2.5 }); t(210 - i * 12, 80, 0.07, { type: 'square', g: 0.14, at: q, ref: 2.5 }); } n(0.8, { f: 700, f1: 240, q: 0.8, g: 0.7, at: 0.35, ref: 2.5 }); break;
+      case 'turn': for (let i = 0; i < 9; i++) n(0.04, { f: 2400 - i * 160, q: 1.2, g: 0.8, at: i * 0.08 + Math.random() * 0.03, ref: 3 }); for (const f of [2637, 3136, 3951]) t(f, f * 1.01, 1.8, { g: 0.05, at: 0.1, ref: 3 }); for (let i = 0; i < 3; i++) t(52 + i * 9, 88 + i * 12, 1.5, { type: 'sawtooth', g: 0.2, a: 0.5, at: 0.2, ref: 3 }); n(1.6, { f: 260, f1: 1900, q: 1.3, g: 0.8, a: 0.9, ref: 3 }); break;
       case 'radio': n(0.09, { f: 2600, g: 0.14 }); break;
     }
   }
+  /** El Silbon whistles the scale, and the closer he is the further away it sounds */
+  whistle(pos) { [523, 587, 659, 698, 784, 880, 988].forEach((f, i) => { this.tone(f * 1.5, f * 1.5 * (i === 6 ? 0.94 : 1.01), i === 6 ? 0.9 : 0.24, { g: 0.11, a: 0.03, at: 0.5 + i * 0.2, pos, ref: 3 }); this.noise(0.2, { f: f * 1.5, q: 14, g: 0.12, a: 0.03, at: 0.5 + i * 0.2, pos, ref: 3 }); }); }
   /** every monster can be told apart by its walk. The Gashadokuro makes no sound at all. */
   step(look, pos, own) {
-    const g = own ? 0.45 : 1, ref = 1.8, rnd = Math.random, n = (d, o) => this.noise(d, { pos, ref, ...o, g: o.g * g }), t = (a, b, d, o) => this.tone(a, b, d, { pos, ref, ...o, g: o.g * g });
+    const g = own ? 0.85 : 1.7, ref = 3.6, rnd = Math.random, n = (d, o) => this.noise(d, { pos, ref, ...o, g: o.g * g }), t = (a, b, d, o) => this.tone(a, b, d, { pos, ref, ...o, g: o.g * g });
     switch (look) {
       case 'gasha': return;
       case 'ghoul': n(0.11, { f: 420, f1: 180, q: 0.8, g: 0.8 }); n(0.16, { f: 1900 + rnd() * 500, f1: 700, q: 1.2, g: 0.34, at: 0.02 }); for (let i = 0; i < 2; i++) t(300 + rnd() * 300, 620, 0.04, { g: 0.12, at: 0.05 + rnd() * 0.08 }); n(0.26, { f: 640, f1: 420, q: 1.6, g: 0.3, at: 0.16, a: 0.08 }); return; // wet slap, and the nails dragging after it
       case 'yurei': n(0.5, { f: 520, f1: 300, q: 0.9, g: 0.42, a: 0.18 }); if (rnd() < 0.5) t(1150 + rnd() * 500, 1900, 0.05, { g: 0.12, at: 0.28 }); if (rnd() < 0.3) n(0.4, { f: 460 + rnd() * 200, f1: 600, q: 20, g: 0.5, at: 0.1 }); return;   // a wet hem trailing over the boards, drops falling from it
       case 'banshee': n(0.025, { f: 3100, q: 1.4, g: 0.6 }); n(0.03, { f: 2300, q: 1.4, g: 0.5, at: 0.055 }); t(240, 120, 0.06, { type: 'triangle', g: 0.4 }); n(0.5, { f: 1500, f1: 900, q: 4, g: 0.2, a: 0.22, at: 0.05 }); return;   // bony toes and a hiss of breath
       case 'wraith': n(0.55, { f: 130, f1: 260, q: 0.8, g: 0.8, a: 0.22 }); for (let i = 0; i < 4; i++) { const f = 2300 + rnd() * 2600; t(f, f * 0.98, 0.16, { type: 'triangle', g: 0.055, at: 0.08 + rnd() * 0.28 }); } return;   // cold air and loose chain
-      default: this.play('step', pos);
+      case 'silbon': t(150, 70, 0.12, { type: 'triangle', g: 0.55 }); n(0.09, { f: 520, q: 0.9, g: 0.55 }); for (let i = 0; i < 4; i++) { const f = 900 + rnd() * 900; t(f, f * 0.9, 0.035, { type: 'square', g: 0.09, at: 0.05 + i * 0.045 + rnd() * 0.02 }); n(0.025, { f: f * 2, q: 3, g: 0.3, at: 0.05 + i * 0.045 }); } return;   // a heavy limp, and the bones knocking in the sack
+      case 'yokai': n(0.1, { f: 300, f1: 160, q: 0.8, g: 0.75 }); t(88, 48, 0.16, { g: 0.55 }); for (const f of [2637, 3951]) t(f * (0.99 + rnd() * 0.02), f, 0.5, { g: 0.05, at: 0.04 + rnd() * 0.05 }); n(0.3, { f: 2600, f1: 1400, q: 1.2, g: 0.13, a: 0.12, at: 0.06 }); return;   // a soft paw, a little bell and the swish of the tails
+      default: t(74, 36, 0.2, { g: 0.7 }); n(0.16, { f: 170, q: 0.7, g: 0.7 }); n(0.06, { f: 900, f1: 400, q: 0.8, g: 0.28 }); if (rnd() < 0.35) n(0.35, { f: 520 + rnd() * 380, f1: 640, q: 16, g: 0.5, at: 0.06 });
     }
   }
   /** the song for the last hider. It is a file, so it is fetched while the round loads */
