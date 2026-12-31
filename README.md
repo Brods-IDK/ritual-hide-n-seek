@@ -103,12 +103,13 @@ In both games the Oni is 2.5% faster than the hiders, its screen is black until 
 
 Choose it on the TV in the Game Modes room or on the Game Modes page of the main TV. Its lobby has a main room, a Documents room and a room with two queue squares. The five TVs set the players (1 to 8), the starting difficulty, the preparation time (1:00 to 2:30), the size of the map and the map: a wheat field with barns or an abandoned city. The READY tape starts a 15 second countdown.
 
-- **Preparation** is safe. Search the buildings for weapons, heals, food, water, ammo and boards. You carry four items on your waist. New items appear every morning.
-- **Day (1:30) and night (1:00):** the Onis come, always outside. They do 10 to 25 damage per hit. Wheat hides you, a flashlight at night gives you away. Guns reload by themselves while you have ammo.
+- **Preparation** is safe. Search the buildings for weapons, heals, food, water, ammo and boards. You carry four items on your waist. New items appear every morning. Each find is a roll of the dice: 55% food or water, 35% ammo or boards, 25% a heal, 12.5% a weapon, so one place can hold several things or nothing.
+- **Day and night (30 seconds each):** the Onis come, always outside. They always know where you are, run faster than you and climb onto roofs, cars and silos. They do 10 to 25 damage per hit on Easy. Guns reload by themselves while you have ammo.
+- **Difficulty** only changes how fast the Onis run, how well they track you, how hard they hit and, slightly, their health.
 - **Barricades** take up to three layers for each doorway.
-- **Health, food and water** start at 100. Food drops by 1 every 22.5 seconds and water every 20. At 0 they cost you health.
+- **Health, food and water** start at 100. Food drops by 1 every 10 seconds and water every 9.5. At 0 they cost you health.
 - **Falling:** if anybody lasts until dawn, the fallen come back with 60 health. The game ends when everybody is down.
-- **Beating an Oni** sends it away for 40, 30 or 20 seconds, depending on the difficulty.
+- **Beating an Oni** sends it away for 15 seconds.
 - **Every 7 days** the difficulty rises one step, up to Hard, and one more Oni comes, up to all eight. The same Oni never comes twice on one day.
 - **Yen:** 60, 80 or 100 for each day you survive (Easy, Normal, Hard), plus 10 for each Oni you beat.
 - **Documents:** surviving a day with an Oni opens another 25% of its document. The strengths and weaknesses in there are real.
@@ -124,7 +125,7 @@ Choose it on the TV in the Game Modes room or on the Game Modes page of the main
 | `shared/onimatch.js`, `shared/vote.js` | The Be The Oni rules and the voting |
 | `client/src/items.js`, `furniture.js`, `tools/bake-models.mjs`, `tools/bake-onis.mjs` | The 3D models |
 | `shared/survival.js` | Survival items, Onis, documents, timers and yen |
-| `shared/survmaps.js`, `shared/survnav.js` | The survival lobby, the wheat field and the city, and how Onis find their way |
+| `shared/survmaps.js`, `shared/survnav.js`, `shared/survclimb.js` | The survival lobby, the wheat field and the city, and how Onis find their way and climb |
 | `shared/survmatch.js`, `shared/hunter.js` | The survival rules and Oni behaviour |
 | `client/src/survivalview.js`, `survscenery.js`, `daysky.js`, `gear.js` | What survival looks like |
 | `client/src/gore.js`, `client/src/flesh.js` | Blood, severed parts and bodies |

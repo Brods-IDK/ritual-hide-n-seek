@@ -50,7 +50,7 @@ export function buildStatic(world, { lit = false } = {}) {
         for (const s of [-1, 1]) b.box(FM, 0.045, o.h, d, s * (w / 2 - 0.0225), o.h / 2, 0, FR); b.box(FM, w + 0.02, 0.05, d, 0, o.h - 0.025, 0, FR, { grain: 1 }); if (S && w < 1.7) for (const q of [-1, 1]) b.at(q * (w / 2 + 0.36), 0, T + 0.022, 0, () => { b.box('wood', 0.76, 2.2, 0.03, 0, 1.11, 0, '#b58a56', { r: 0.004, cut: 0.9 }); b.box('glass', 0.46, 0.7, 0.036, 0, 1.6, 0, '#9ab0b4', { r: 0 }); b.box('matte', 0.46, 0.7, 0.032, 0, 1.6, 0, '#141a1c', { r: 0 }); b.box('metal', 0.03, 0.14, 0.036, q * -0.3, 1.0, 0, '#c9ccd0', { r: 0.004 }); }); b.box('wood', w, 0.012, d - 0.02, 0, 0.004, 0, WOOD, { grain: 1 });
         if (o.noren) { // hanging sign cloth, both sides
           b.cyl('wood', 0.012, 0.012, w - 0.06, 0, 1.95, 0, '#cbb083', { rot: [0, 0, Math.PI / 2], seg: 8 });
-          for (const s of [1, -1]) b.at(0, 0, s * 0.02, s > 0 ? 0 : Math.PI, () => { for (let i = 0; i < 2; i++) b.print('sign' + o.noren, w / 2 - 0.05, 0.5, (i - 0.5) * (w / 2 - 0.02), 1.69, 0, { sub: [i / 2, 0.06, (i + 1) / 2, 0.94] }); });
+          for (const s of [1, -1]) b.at(0, 0, s * 0.02, s > 0 ? 0 : Math.PI, () => { for (let i = 0; i < 2; i++) b.print('sign' + o.noren, w / 2 - 0.035, 0.5, (i - 0.5) * (w / 2 - 0.025), 1.69, 0, { c: Array(3).fill(o.noren === 6 || o.noren === 7 ? 4 : o.noren > 3 ? 2.4 : 1.2), sub: [i / 2, 0.06, (i + 1) / 2, 0.94] }); });
         }
       } else {
         const h = o.h - o.y0, cy = (o.h + o.y0) / 2; for (const s of [-1, 1]) { b.box(FM, 0.04, h, d, s * (w / 2 - 0.02), cy, 0, FR); b.box(FM, w, 0.04, d, 0, cy + s * (h / 2 - 0.02), 0, FR, { grain: 1 }); }

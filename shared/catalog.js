@@ -85,6 +85,7 @@ export const CATALOG = {
     { id: 'yokai', name: 'Yokai', price: 1300 },
   ],
 };
+for (const l of Object.values(CATALOG)) l.sort((a, b) => a.price - b.price); // shops go from cheap to expensive
 /** Be The Oni only: what you turn into. Each one must be bought before the next (needs). The ids are also the models. */
 export const MONSTERS = [
   { id: 'akaoni', name: 'Oni', price: 0, needs: null, power: null, text: ['NO SPECIAL ABILITIES.', 'JUST AN ONI.'] },

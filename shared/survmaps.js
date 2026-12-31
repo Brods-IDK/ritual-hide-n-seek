@@ -5,7 +5,7 @@ const MAIN = ONI_LOBBY.props.filter((p) => p[1] <= 6.4);
 export const SURV_LOBBY = {
   id: 'survlobby', name: 'Apartment 505',
   rooms: [{ id: 'main', name: 'Main Room', r: [0, 0, 6.4, 5.6], floor: 'tatami', wall: 'forest' }, { id: 'docs', name: 'Documents', r: [-5, 0, 0, 5.6], floor: 'wood', wall: 'forest' }, { id: 'queue', name: 'Expeditions', r: [6.4, -0.8, 17, 6.8], floor: 'wood', wall: 'forest' }],
-  openings: [{ x: 6.4, z: 4.0, axis: 'z', f: 0, w: 1.4, h: 2.02, noren: 2 }, { x: 0, z: 4.4, axis: 'z', f: 0, w: 1.3, h: 2.02, noren: 1 }, W(1.4, 0, 'x', 0.9), W(5.0, 0, 'x', 0.9), W(-5, 2.8, 'z', 1.8), W(11.7, 6.8, 'x', 2.6), W(17, 3, 'z', 1.8)],
+  openings: [{ x: 6.4, z: 4.0, axis: 'z', f: 0, w: 1.4, h: 2.02, noren: 7 }, { x: 0, z: 4.4, axis: 'z', f: 0, w: 1.3, h: 2.02, noren: 6 }, W(1.4, 0, 'x', 0.9), W(5.0, 0, 'x', 0.9), W(-5, 2.8, 'z', 1.8), W(11.7, 6.8, 'x', 2.6), W(17, 3, 'z', 1.8)],
   props: [
     ...MAIN.map((p) => (p[0] === 'clock' ? ['clock', 0.07, 1.6, 1] : p[0] === 'bookcase' ? ['bookcase', 0.24, 2.6, 1] : p[0] === 'papers' && p[1] < 2 ? ['papers', 1.3, 1.7, 1] : p[0] === 'tansu' ? ['tansu', 1.6, 5.32, 2] : p)),
     ['tvtable', -2.5, 0.42, 0], ['midtv', -2.5, 0.42, 0], ['remotestand', -1.55, 1.5, 0], ['lamp', -2.5, 2.8, 0, { v: 1 }],
