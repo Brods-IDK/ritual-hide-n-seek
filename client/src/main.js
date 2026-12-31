@@ -125,7 +125,7 @@ class Game {
       else if (!k && this.match && (I.vr || s === 'R')) { ray.origin.copy(o); ray.direction.copy(d); const w = this.match.hideInput(s, ray, tr); if (tr && !w && I.vr) this.match.power?.(); if (w && !I.vr) hint = w === 'tv' ? 'Put your TV down here first (2)' : typeof w === 'string' ? w : 'Click: hide here'; }
     }
     if (!this.match?.wheel) I.wheel = 0; if (I.R.bDown || I.L.bDown) { if (this.match) { if (!this.match.asOni) { this.torchOn = !this.torchOn; this.sound.play('hover'); } } } if (this.match?.keys && !I.vr) this.match.keys(I); this.voice.ptt = I.L.a || I.keys.has('KeyT');
-    if (!this.lobbyRemote() && !this.match) for (const t of this.lobby.tvs) t.screen.leave(); const el = $('hint'); if (el.textContent !== (hint || '')) el.textContent = hint || ''; void dt;
+    if (!this.lobbyRemote() && !this.match) for (const t of this.lobby.tvs) t.screen.leave(); if (P.cling) hint = 'Space: jump where you look   S: let go'; const el = $('hint'); if (el.textContent !== (hint || '')) el.textContent = hint || ''; void dt;
   }
   #press(s, screen) { const c = screen.click(); this.sound.play(c ? 'click' : c === false ? 'deny' : 'hover'); if (c) this.input.haptic(s, 0.4, 25); }
   /** VR: hold the top trigger on something that scrolls, then point up and down or move the hand up and down. A short press still clicks */

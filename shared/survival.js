@@ -2,7 +2,7 @@
 export const SURV = {
   MAX: 8, PREPS: [60, 90, 120, 150], DAY: 30, NIGHT: 30, STEP: 7,      // seconds; every STEP days: one difficulty and one Oni more
   HUNGER: 10, THIRST: 9.5, STARVE: 2.5,                                // seconds for one point; and for one health point once a bar is empty
-  SLOTS: 4, SPEED: 3.5, BACK: 60,                                       // health of a player who comes back the next day
+  SLOTS: 4, SPEED: 3.5, SPRINT: 1.25, BACK: 60,                                       // health of a player who comes back the next day
   BAR: 100, BAR_MAX: 300, REACH: 2.6,
   AWAY: 15, COOL: 1.5,                                                  // an Oni that was beaten stays gone this long; time between two hits
 };

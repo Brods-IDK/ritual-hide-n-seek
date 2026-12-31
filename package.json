@@ -1,6 +1,6 @@
 {
   "name": "ritual-hide-n-seek",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "A VR hide-and-seek horror game with arm-swinging monkey locomotion, based on Hitori Kakurenbo.",
   "type": "module",
   "private": true,

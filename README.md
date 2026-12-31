@@ -23,7 +23,8 @@ VR only works over HTTPS (or `localhost`).
 
 | | VR | Keyboard |
 |---|---|---|
-| Move | Push off the floor, walls and furniture with your hands | WASD, Space to jump |
+| Move | Push off the floor, walls and furniture with your hands | WASD, Shift to sprint, Space to jump |
+| Walls | Hold on to them with your hands | Jump at a wall to stick to it. Space jumps to where you look, S lets go |
 | Turn | Right stick (snap or smooth, in Settings) | Mouse |
 | Grab, drop | Grip | E |
 | Remote, hide | Trigger | Click |
@@ -52,8 +53,8 @@ As the Oni:
 
 | | VR | Keyboard |
 |---|---|---|
-| Move in Ritual n' Seek | Left stick, A to jump | WASD, Space |
-| Move in Ritual n' Go Seek | Push off things with your hands | WASD, Space |
+| Move in Ritual n' Seek | Left stick (all the way: run), A to jump | WASD, Shift, Space |
+| Move in Ritual n' Go Seek | Push off things with your hands | WASD, Shift, Space |
 | Search a hiding place | Point and pull the trigger | Look and click |
 | Rip off a head (Go Seek) | Grip a player, grip the head with the other hand, pull your hands apart | Look at a glowing player and click |
 | Rip off an arm (Go Seek) | Grip a player, grip the shoulder with the other hand, pull | Look at a glowing player and press R |

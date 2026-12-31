@@ -44,12 +44,12 @@ export class Hunter {
   }
   /** by the ground, or over things when they stand on something */
   #plan(p, d) {
-    const g = this.g, big = this.S.giant, [x, , z] = p.ref.pos, foot = this.#foot(p), o = { big, bars: g.bars }, ground = (a, b) => g.nav.free(a, b, big), m = g.def.span - 2, to = this.last.map((v) => Math.min(m, Math.max(2, v))); this.stuck = false; this.repath = Math.min(1.2, Math.max(this.D.think, d * 0.04)) + g.rnd() * 0.1;
+    const g = this.g, big = this.S.giant, [x, , z] = p.ref.pos, foot = this.#foot(p), o = { big, bars: g.bars }, ground = (a, b) => g.nav.free(a, b, big), m = g.def.span - 2, to = this.last.map((v) => Math.min(m, Math.max(2, v))); this.stuck = p.ref.pos[1] - foot > 2.3; this.repath = Math.min(1.2, Math.max(this.D.think, d * 0.04)) + g.rnd() * 0.1;
     if (this.y > 0.12) { // it is up on something itself
       let w = near2(x, z, this.x, this.z) < 14 ? g.high.way([this.x, this.y, this.z], [x, foot, z]) : null; if (!w?.there) w = g.high.way([this.x, this.y, this.z], [x, 0, z], ground); if (w) { this.path = w.path.slice(1); this.over = true; return; } this.y = 0; const c = g.nav.nearest(this.x, this.z, big, 24); if (c >= 0) [this.x, this.z] = g.nav.pos(c);
     }
     this.over = false; if (foot > 0.3) { const c = g.nav.nearest(x, z, big), q = c >= 0 ? g.nav.pos(c) : [1e9, 0]; if (foot > 1 || near2(q[0], q[1], x, z) > 1.25) { const w = g.high.way([x, foot, z], [this.x, 0, this.z], ground); if (w) { const up = w.path.reverse(), a = up[0]; if (near2(a[0], a[1], this.x, this.z) < 0.8) { this.path = up; this.over = true; } else { this.path = g.nav.path(this.x, this.z, a[0], a[1], o); this.repath = Math.max(this.repath, 0.4); } return; } this.stuck = true; } }
-    else if (p.ref.pos[1] > 2.3) this.stuck = true; this.path = g.nav.path(this.x, this.z, to[0], to[1], o);
+    this.path = g.nav.path(this.x, this.z, to[0], to[1], o);
   }
   #face(x, z, dt, k = 7) { this.yaw += turn(this.yaw, Math.atan2(-(x - this.x), -(z - this.z))) * Math.min(1, dt * k); }
   #walk(dt, v, go) {
