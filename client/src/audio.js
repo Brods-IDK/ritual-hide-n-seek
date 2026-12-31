@@ -40,6 +40,15 @@ export class Sound {
       case 'rise': n(3, { f: 180, f1: 420, q: 0.7, g: 0.6, a: 1 }); t(38, 58, 3.2, { type: 'sawtooth', g: 0.16, a: 1.6 }); break;
       case 'growl': for (let i = 0; i < 3; i++) t(58 + i * 7, 39 + i * 4, 1.5, { type: 'sawtooth', g: 0.13, a: 0.25 }); n(1.4, { f: 210, q: 2, g: 0.3, a: 0.3 }); break;
       case 'step': t(74, 36, 0.2, { g: 0.7, ref: 1.8 }); n(0.16, { f: 170, q: 0.7, g: 0.7, ref: 1.8 }); if (Math.random() < 0.35) n(0.35, { f: 520 + Math.random() * 380, f1: 640, q: 16, g: 0.5, at: 0.06 }); break;
+      case 'thud': t(96, 42, 0.16, { g: 0.6 }); n(0.12, { f: 240, q: 0.7, g: 0.6 }); n(0.1, { f: 1500, f1: 500, g: 0.16, at: 0.02 }); break;
+      case 'crack': for (let i = 0; i < 4; i++) n(0.03, { f: 2600 - i * 380, q: 1.2, g: 0.9, at: i * 0.028 + Math.random() * 0.01, ref: 2 }); t(190, 60, 0.09, { type: 'square', g: 0.2, ref: 2 }); break;
+      case 'gush': n(0.9, { f: 1300, f1: 380, q: 0.7, g: 0.5, a: 0.02, ref: 1.6 }); for (let i = 0; i < 9; i++) t(260 + Math.random() * 380, 520 + Math.random() * 420, 0.05, { g: 0.1, at: 0.08 + Math.random() * 0.8, ref: 1.6 }); break;
+      case 'eat': for (let i = 0; i < 5; i++) { const q = i * 0.21 + Math.random() * 0.04; n(0.05, { f: 2100 - i * 150, q: 1, g: 0.8, at: q, ref: 2 }); n(0.13, { f: 520, f1: 260, q: 1.4, g: 0.8, at: q + 0.05, ref: 2 }); } t(150, 60, 0.3, { g: 0.6, at: 1.1, ref: 2 }); break;
+      case 'sonar': t(1420, 1390, 1.9, { g: 0.16, a: 0.004 }); t(2130, 2085, 1.1, { g: 0.035, a: 0.004 }); t(1420, 1390, 1.5, { g: 0.055, at: 0.42 }); t(1420, 1390, 1.2, { g: 0.022, at: 0.84 }); t(82, 60, 0.35, { g: 0.22 }); break;
+      case 'screech': for (const [f, d] of [[1180, 0], [1247, 0.02], [1760, 0.04], [2489, 0.05]]) { t(f * 0.7, f * 1.5, 0.35, { type: 'sawtooth', g: 0.12, a: 0.05, at: d, ref: 4 }); t(f * 1.5, f * 1.1, 1.4, { type: 'sawtooth', g: 0.12, a: 0.02, at: 0.33 + d, ref: 4 }); } n(1.8, { f: 2900, f1: 4200, q: 2.5, g: 0.9, a: 0.08, ref: 4 }); n(1.7, { f: 900, f1: 1700, q: 5, g: 0.9, a: 0.1, ref: 4 }); break;
+      case 'soulin': n(1.2, { f: 1900, f1: 260, q: 3, g: 0.4, a: 0.5 }); for (const f of [523, 659]) t(f, f * 0.5, 1.2, { g: 0.07, a: 0.4 }); break;
+      case 'soul': for (const [f, d] of [[659, 0], [784, 0.12], [988, 0.24]]) t(f, f * 0.94, 1.7, { g: 0.08, a: 0.3, at: d, ref: 3 }); n(1.7, { f: 700, f1: 2400, q: 4, g: 0.35, a: 0.4, ref: 3 }); break;
+      case 'last': for (const f of [49, 98, 103.8, 147]) t(f, f * 0.97, 4.5, { type: 'sawtooth', g: 0.07, a: 0.01 }); t(64, 28, 1.6, { g: 0.9 }); n(2.4, { f: 180, q: 0.6, g: 0.6 }); break;
       case 'creak': n(0.9, { f: 480, f1: 760, q: 22, g: 1.2, a: 0.2 }); break;
       case 'scream': n(1.5, { f: 1100, f1: 2300, q: 1.2, g: 0.9 }); for (const f of [311, 466, 622, 740, 932]) t(f, f * 1.35, 1.5, { type: 'sawtooth', g: 0.17 }); t(70, 30, 1.2, { g: 0.9 }); break;
       case 'heart': t(62, 40, 0.13, { g: 0.55 }); t(55, 36, 0.13, { g: 0.4, at: 0.2 }); break;
@@ -57,6 +66,23 @@ export class Sound {
       case 'ilost': this.lost(pos); break;
       case 'radio': n(0.09, { f: 2600, g: 0.14 }); break;
     }
+  }
+  /** every monster can be told apart by its walk. The Gashadokuro makes no sound at all. */
+  step(look, pos, own) {
+    const g = own ? 0.45 : 1, ref = 1.8, rnd = Math.random, n = (d, o) => this.noise(d, { pos, ref, ...o, g: o.g * g }), t = (a, b, d, o) => this.tone(a, b, d, { pos, ref, ...o, g: o.g * g });
+    switch (look) {
+      case 'gasha': return;
+      case 'ghoul': n(0.11, { f: 420, f1: 180, q: 0.8, g: 0.8 }); n(0.16, { f: 1900 + rnd() * 500, f1: 700, q: 1.2, g: 0.34, at: 0.02 }); for (let i = 0; i < 2; i++) t(300 + rnd() * 300, 620, 0.04, { g: 0.12, at: 0.05 + rnd() * 0.08 }); n(0.26, { f: 640, f1: 420, q: 1.6, g: 0.3, at: 0.16, a: 0.08 }); return; // wet slap, and the nails dragging after it
+      case 'yurei': n(0.5, { f: 520, f1: 300, q: 0.9, g: 0.42, a: 0.18 }); if (rnd() < 0.5) t(1150 + rnd() * 500, 1900, 0.05, { g: 0.12, at: 0.28 }); if (rnd() < 0.3) n(0.4, { f: 460 + rnd() * 200, f1: 600, q: 20, g: 0.5, at: 0.1 }); return;   // a wet hem trailing over the boards, drops falling from it
+      case 'banshee': n(0.025, { f: 3100, q: 1.4, g: 0.6 }); n(0.03, { f: 2300, q: 1.4, g: 0.5, at: 0.055 }); t(240, 120, 0.06, { type: 'triangle', g: 0.4 }); n(0.5, { f: 1500, f1: 900, q: 4, g: 0.2, a: 0.22, at: 0.05 }); return;   // bony toes and a hiss of breath
+      case 'wraith': n(0.55, { f: 130, f1: 260, q: 0.8, g: 0.8, a: 0.22 }); for (let i = 0; i < 4; i++) { const f = 2300 + rnd() * 2600; t(f, f * 0.98, 0.16, { type: 'triangle', g: 0.055, at: 0.08 + rnd() * 0.28 }); } return;   // cold air and loose chain
+      default: this.play('step', pos);
+    }
+  }
+  /** the song for the last hider. It is a file, so it is fetched while the round loads */
+  music(on, url = 'last.mp3') {
+    const C = this.ctx; if (!C) return; if (on === 'load' || on) { if (!this.song) { const a = new Audio(globalThis.ASSETS?.[url] ? 'data:audio/mpeg;base64,' + globalThis.ASSETS[url] : url); a.preload = 'auto'; a.loop = true; const v = C.createGain(); v.gain.value = 0; C.createMediaElementSource(a).connect(v); v.connect(this.out); this.song = { a, v }; a.load(); } }
+    const s = this.song; if (!s || on === 'load') return; const t = C.currentTime; s.v.gain.cancelScheduledValues(t); s.v.gain.setTargetAtTime(on ? 0.62 : 0, t, on ? 0.25 : 0.5); clearTimeout(s.stop); if (on) { if (s.a.paused) { s.a.currentTime = 0; s.a.play().catch(() => {}); } } else s.stop = setTimeout(() => s.a.pause(), 2500); s.on = !!on;
   }
   /** a hoarse, cracked voice: "I lost." Buzz and breath through three moving resonances */
   lost(pos) {

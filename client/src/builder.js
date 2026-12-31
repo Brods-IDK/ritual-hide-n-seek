@@ -1,7 +1,7 @@
 // Collects geometry into one mesh per material. The light-baking tool runs this same code, so vertex order must stay deterministic.
 import * as THREE from 'three';
 import { UVM } from './uvm.js';
-import { ATLAS } from './atlas.js';
+import { ATLAS, ATLAS_H } from './atlas.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _n = new THREE.Matrix3();
 const cache = new Map(); export const rgb = (h) => { if (Array.isArray(h)) return h; if (!cache.has(h)) { _c.set(h); cache.set(h, [_c.r, _c.g, _c.b]); } return cache.get(h); };
@@ -58,7 +58,7 @@ export class Builder {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return this.raw(mat, P, g.attributes.normal.array, I, o.us ? U : null, c, o);
   }
   /** picture from the print atlas on a flat card facing +z */
-  print(key, w, h, x, y, z, o = {}) { const [a, b, cw, ch] = ATLAS[key], [s0, t0, s1, t1] = o.sub || [0, 0, 1, 1], e = 0.0015, X = (s) => (a + e + (cw - 2 * e) * s) / 8, Y = (t) => 1 - (b + e + (ch - 2 * e) * t) / 8, W = w / 2, H = h / 2; const f = () => this.raw('print', [-W, -H, 0, W, -H, 0, W, H, 0, -W, H, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 1, 2, 0, 2, 3], [X(s0), Y(t1), X(s1), Y(t1), X(s1), Y(t0), X(s0), Y(t0)], o.c || [1, 1, 1]); this.at(x, y, z, o.ry || 0, f, o.rx || 0, o.rz || 0); return this; }
+  print(key, w, h, x, y, z, o = {}) { const [a, b, cw, ch] = ATLAS[key], [s0, t0, s1, t1] = o.sub || [0, 0, 1, 1], e = 0.0015, X = (s) => (a + e + (cw - 2 * e) * s) / 8, Y = (t) => 1 - (b + e + (ch - 2 * e) * t) / ATLAS_H, W = w / 2, H = h / 2; const f = () => this.raw(o.glow ? 'printglow' : 'print', [-W, -H, 0, W, -H, 0, W, H, 0, -W, H, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 1, 2, 0, 2, 3], [X(s0), Y(t1), X(s1), Y(t1), X(s1), Y(t0), X(s0), Y(t0)], o.c || [1, 1, 1]); this.at(x, y, z, o.ry || 0, f, o.rx || 0, o.rz || 0); return this; }
   /** flat rectangle split into a grid, so baked light has somewhere to live. origin + two edge vectors */
   plane(mat, o, a, b, n, c, cell = 0.22, uvf) { const la = Math.hypot(...a), lb = Math.hypot(...b), na = Math.max(1, Math.round(la / cell)), nb = Math.max(1, Math.round(lb / cell)), P = [], N = [], I = [], U = uvf ? [] : null; for (let j = 0; j <= nb; j++) for (let i = 0; i <= na; i++) { const p = [0, 1, 2].map((k) => o[k] + (a[k] * i) / na + (b[k] * j) / nb); P.push(...p); N.push(...n); if (U) U.push(...uvf(...p)); } const cr = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], ok = cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] > 0; for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const q = j * (na + 1) + i, t = q + na + 1; ok ? I.push(q, q + 1, t + 1, q, t + 1, t) : I.push(q, t + 1, q + 1, q, t, t + 1); } return this.raw(mat, P, N, I, U, c); }
   /** -> { material: BufferGeometry }; bake = Uint8Array rgba per vertex across buckets in key order */

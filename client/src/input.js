@@ -44,6 +44,7 @@ export class Input {
   }
   #desktop() {
     this.head.quat.setFromEuler(new THREE.Euler(this.look.pitch, 0, 0)); const R = this.R; R.on = this.L.on = true; R.rayPos.copy(this.head.pos); R.rayQuat.copy(this.head.quat);
-    this.#edge(R, 'trigger', this.mouse[0]); this.#edge(R, 'b', this.keys.has('KeyF')); this.#edge(R, 'a', false); this.#edge(this.L, 'trigger', false); this.#edge(this.L, 'b', false);
+    // `pressed` too: on a slow computer a quick click can start and end between two frames
+    this.#edge(R, 'trigger', this.mouse[0] || this.pressed.has('Mouse0')); this.#edge(R, 'b', this.keys.has('KeyF') || this.pressed.has('KeyF')); this.#edge(R, 'a', false); this.#edge(this.L, 'trigger', false); this.#edge(this.L, 'b', false);
   }
 }

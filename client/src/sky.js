@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const MOON = new THREE.Vector3(-0.45, 0.72, -0.53).normalize();
 export const FOG = new THREE.Color('#121a26');
 export function skyFor(world) {
-  const [x0, z0, x1, z1] = world.rooms[0].r, group = new THREE.Group(), t = { value: 0 };
+  const [x0, z0, x1, z1] = world.def.sky || world.rooms[0].r, group = new THREE.Group(), t = { value: 0 };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(70, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t, moon: { value: MOON }, fogC: { value: FOG } }, vertexShader: 'varying vec3 d; void main(){ d = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
     fragmentShader: `uniform float t; uniform vec3 moon, fogC; varying vec3 d;
       float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -16,6 +16,7 @@ export function skyFor(world) {
         c = mix(c, vec3(0.032, 0.04, 0.058) + halo * vec3(0.5, 0.56, 0.62), cl * 0.75); c += disc * vec3(0.95, 0.93, 0.82) * crater * (1.0 - cl * 0.6) + halo * vec3(0.55, 0.62, 0.72); c = mix(fogC * 0.8, c, smoothstep(-0.02, 0.2, v.y)); gl_FragColor = vec4(c, 1.0); 
         #include <colorspace_fragment>
       }` })); dome.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); dome.frustumCulled = false; dome.renderOrder = -10; group.add(dome);
+  if (world.def.sky) return { group, update(dt) { t.value += dt; }, dispose() { dome.geometry.dispose(); dome.material.dispose(); } }; // a courtyard: only the sky
   // flat sheets of mist, each a soft noise pattern that drifts
   const N = 46, geo = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1); geo.index = pl.index; geo.setAttribute('position', pl.attributes.position); const at = new Float32Array(N * 4); let s = 77; const r = () => { s = (Math.imul(s, 1664525) + 1013904223) | 0; return (s >>> 0) / 4294967296; }; for (let i = 0; i < N; i++) { at[i * 4] = x0 + r() * (x1 - x0); at[i * 4 + 1] = 0.25 + r() * 0.55; at[i * 4 + 2] = z0 + r() * (z1 - z0); at[i * 4 + 3] = r(); } geo.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); geo.instanceCount = N;
   const mist = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t, w: { value: new THREE.Vector4(x0, z0, x1 - x0, z1 - z0) } }, vertexShader: 'attribute vec4 at; uniform float t; uniform vec4 w; varying vec2 p; varying float k, z; void main(){ p = position.xy; k = at.w; vec3 c = at.xyz; c.x = w.x + mod(c.x - w.x + t * (0.12 + 0.16 * k), w.z); vec4 v = viewMatrix * vec4(c, 1.0); v.xy += position.xy * vec2(7.5 + 4.0 * k, 1.7 + 0.9 * k); z = -v.z; gl_Position = projectionMatrix * v; }',

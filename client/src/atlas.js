@@ -1,2 +1,3 @@
-// One sheet of printed things: posters, calendar, clock face, book spines, magazines. Cells are in 0..8 units.
-export const ATLAS = { clock: [0, 0, 2, 2], calendar: [2, 0, 2, 3], poster1: [4, 0, 2, 3], poster2: [6, 0, 2, 3], spines: [0, 3, 4, 1], mags: [4, 3, 4, 2], sign1: [0, 4, 2, 2], sign2: [2, 4, 2, 2], sign3: [0, 6, 2, 2], talisman: [2, 6, 1, 2], paper: [3, 6, 1, 1], fusuma: [4, 5, 4, 3], label: [3, 7, 1, 1] };
+// One sheet of printed things: posters, calendar, clock face, book spines, magazines. Cells are in units of 128 px: 8 across, ATLAS_H down.
+export const ATLAS_H = 14;
+export const ATLAS = { sign4: [0, 8, 2, 2], sign5: [2, 8, 2, 1], exit: [2, 9, 2, 1], notice1: [4, 8, 1.5, 2], notice2: [5.5, 8, 1.5, 2], keys: [0, 13, 3, 1], board: [0, 10, 5, 1.5], board2: [0, 11.5, 3, 1.5], vending: [3, 11.5, 2, 2.2], crest: [5, 10, 2, 2], clock: [0, 0, 2, 2], calendar: [2, 0, 2, 3], poster1: [4, 0, 2, 3], poster2: [6, 0, 2, 3], spines: [0, 3, 4, 1], mags: [4, 3, 4, 2], sign1: [0, 4, 2, 2], sign2: [2, 4, 2, 2], sign3: [0, 6, 2, 2], talisman: [2, 6, 1, 2], paper: [3, 6, 1, 1], fusuma: [4, 5, 4, 3], label: [3, 7, 1, 1] };

@@ -6,14 +6,15 @@ const HAND_R = 0.05, HEAD_R = 0.11, GRAV = 9.8, ARM = 1.15, SLIP = 0.03, UNSTICK
 
 export class Player {
   constructor(input) {
-    this.in = input; this.rig = new THREE.Group(); this.seat = new THREE.Group(); /* the camera sits here; differs from rig only for giants */ this.tall = 0; this.lift = 0; this.speed = 2.7; this.jump = 3.9; this.yaw = 0; this.vel = V(); this.col = null; this.frozen = false; this.pin = null;
+    this.in = input; this.rig = new THREE.Group(); this.seat = new THREE.Group(); /* the camera sits here; differs from rig only for giants */ this.tall = 0; this.lift = 0; this.speed = 2.7; this.jump = 3.9; this.boost = 1; this.top = 1; this.mult = 1; this.cut = ''; this.yaw = 0; this.vel = V(); this.col = null; this.frozen = false; this.pin = null;
     this.head = { pos: V(), quat: new THREE.Quaternion() };
     const hand = () => ({ pos: V(), quat: new THREE.Quaternion(), last: V(), cur: V(), first: V(), touch: false, was: false, vel: V(), raw: V(), rayPos: V(), rayQuat: new THREE.Quaternion(), onTouch: 0, vis: { pos: V(), quat: new THREE.Quaternion(), fist: false }, hold: { pos: V(), quat: new THREE.Quaternion() } });
     this.L = hand(); this.R = hand(); this.L.vis.hold = this.L.hold; this.R.vis.hold = this.R.hold; this.scale = 1; this.hist = Array.from({ length: 9 }, V); this.hi = 0; this.avg = V(); this.prev = V(); this.snapReady = true; this.turn = 'snap'; this.grounded = false; this.phase = 0; this.reach = 0; this.eye = 0.62; this.first = true;
     this.onTap = null;
   }
-  /** scale: bigger body and longer reach. tall: eye height for a body that walks upright, moved with the left stick */
-  form({ scale = 1, tall = 0, speed = 2.7, jump = 3.9 } = {}) { this.scale = scale; this.tall = tall; this.speed = speed; this.jump = jump; if (!tall) this.lift = 0; }
+  /** scale: bigger body and longer reach. tall: eye height for a body that walks upright, moved with the left stick.
+   *  boost and top: how much of a swing is kept on letting go, and the fastest it can get. mult (set from outside): speed effects. */
+  form({ scale = 1, tall = 0, speed = 2.7, jump = 3.9, boost = 1, top = scale > 1 ? 1.3 : 1 } = {}) { this.boost = boost; this.top = top; this.mult = 1; this.cut = ''; this.scale = scale; this.tall = tall; this.speed = speed; this.jump = jump; if (!tall) this.lift = 0; }
   /** head offsets that must stay clear of walls */
   get #trunk() { const k = this.scale; return this.tall ? [[0, HEAD_R + 0.02], [-0.35, 0.17], [-0.7, 0.17], [-1.05, 0.17]] : [[0, 0.15 * k], [-0.22 * k, 0.15 * k]]; }
   spawn(x, y, z, yaw) { this.yaw = yaw; this.in.look.yaw = 0; this.vel.set(0, 0, 0); this.pin = null; this.#rotate(); const k = this.scale; if (this.tall) this.lift = this.tall - this.in.head.pos.y * k; _a.copy(this.in.head.pos).multiplyScalar(k).applyAxisAngle(UP, this.yaw); this.rig.position.set(x - _a.x, y + (this.tall ? this.lift : this.in.vr ? (0.7 - this.in.head.pos.y) * k : 0), z - _a.z); this.#head(); this.reset(); }
@@ -61,7 +62,7 @@ export class Player {
     const K = this.scale, HR = HAND_R * Math.sqrt(K), HD = HEAD_R * K, L = this.L, R = this.R, move = _a.set(0, 0, 0);
     if (this.first) { this.first = false; this.hprev = this.head.pos.clone(); }
     for (const [h, s] of [[L, 'L'], [R, 'R']]) {
-      this.#handRaw(h, s); if (!this.in[s].on) { h.touch = false; h.first.set(0, 0, 0); continue; }
+      this.#handRaw(h, s); if (!this.in[s].on || this.cut.includes(s)) { h.touch = h.was = false; h.first.set(0, 0, 0); h.last.copy(h.raw); continue; }
       _b.copy(h.raw).sub(h.last); _b.y -= 2 * GRAV * dt * dt; h.touch = this.#cast(h.last, _b, HR, h.cur, false);
       if (h.touch) { h.first.copy(h.was ? h.last : h.cur).sub(h.raw); this.vel.set(0, 0, 0); } else h.first.set(0, 0, 0);
     }
@@ -71,11 +72,11 @@ export class Player {
     this.rig.position.add(move); this.#head();
     const both = lt && rt;
     for (const [h, s] of [[L, 'L'], [R, 'R']]) {
-      if (!this.in[s].on) continue; this.#handRaw(h, s); _b.copy(h.raw).sub(h.last); const hit = this.#cast(h.last, _b, HR, h.cur, !both); h.vel.copy(h.cur).sub(h.last).divideScalar(dt); h.last.copy(h.cur); if (hit) h.touch = true;
+      if (!this.in[s].on || this.cut.includes(s)) continue; this.#handRaw(h, s); _b.copy(h.raw).sub(h.last); const hit = this.#cast(h.last, _b, HR, h.cur, !both); h.vel.copy(h.cur).sub(h.last).divideScalar(dt); h.last.copy(h.cur); if (hit) h.touch = true;
     }
     // remember recent speed so letting go carries momentum
     const v = this.hist[this.hi]; this.avg.copy(this.rig.position).sub(this.prev).divideScalar(dt); v.copy(this.avg); this.hi = (this.hi + 1) % this.hist.length; this.prev.copy(this.rig.position);
-    if (L.touch || R.touch) { _b.set(0, 0, 0); for (const q of this.hist) _b.add(q); _b.divideScalar(this.hist.length); const l = _b.length(); if (l > VLIM) { _b.multiplyScalar(JUMP); const top = VMAX * (K > 1 ? 1.3 : 1); if (_b.length() > top) _b.setLength(top); this.vel.copy(_b); } }
+    if (L.touch || R.touch) { _b.set(0, 0, 0); for (const q of this.hist) _b.add(q); _b.divideScalar(this.hist.length); const l = _b.length(); if (l > VLIM) { const up = _b.y * JUMP * Math.min(1.15, this.boost < 1 ? 1 : this.boost); _b.multiplyScalar(JUMP * this.boost * this.mult); if (_b.y > 0) _b.y = up; const top = VMAX * this.top * this.mult; if (_b.length() > top) _b.setLength(top); this.vel.copy(_b); } }
     for (const [h, s] of [[L, 'L'], [R, 'R']]) {
       if (h.touch && h.raw.distanceTo(h.last) > UNSTICK * K) { h.last.copy(h.raw); h.touch = false; }
       if (h.touch && !h.was) { this.in.haptic(s, 0.25, 22); this.onTap?.(s, h.last); } h.was = h.touch; h.pos.copy(h.last);
@@ -98,7 +99,7 @@ export class Player {
     before.subVectors(this.rig.position, before); for (const h of [this.L, this.R]) if (!h.touch) { h.last.add(before); this.col.resolve(h.last, HAND_R * Math.sqrt(this.scale)); h.pos.copy(h.last); } this.prev.copy(this.rig.position);
   }
   #walk(dt) {
-    const k = this.in.keys, f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0), s = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0), sp = k.has('ShiftLeft') ? 1.2 : this.speed, big = this.scale > 1 || this.tall;
+    const k = this.in.keys, f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0), s = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0), sp = k.has('ShiftLeft') ? 1.2 : this.speed * this.mult, big = this.scale > 1 || this.tall;
     _a.set(s, 0, -f); if (_a.lengthSq()) _a.normalize().multiplyScalar(sp).applyAxisAngle(UP, this.yaw);
     if (this.in.vr) { const [x, y] = this.in.L.stick, l = Math.hypot(x, y); _a.set(0, 0, -1).applyQuaternion(this.head.quat).setY(0).normalize(); _b.set(-_a.z, 0, _a.x); _a.multiplyScalar(-y).addScaledVector(_b, x); if (l < 0.18) _a.set(0, 0, 0); else _a.multiplyScalar(sp * Math.min(1, 1 / l)); } const g = 1 - Math.exp(-dt * 10); this.vel.x += (_a.x - this.vel.x) * g; this.vel.z += (_a.z - this.vel.z) * g; this.vel.y -= GRAV * dt;
     if (this.grounded && (k.has('Space') || (this.in.vr && this.in.R.aDown))) { this.vel.y = this.jump; this.grounded = false; }

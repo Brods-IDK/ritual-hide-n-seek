@@ -9,13 +9,13 @@ const cache = {};
 export function mapWorld(id) { return (cache[id] ||= (() => { const w = buildWorld(ALL_MAPS[id]); let n; return { w, get nav() { return (n ||= new Nav(w)); } }; })()); }
 
 export class Match {
-  constructor({ id, map, diff, time, players, kind = 'regular', look = 'akaoni' }, send) {
+  constructor({ id, map, diff, time, players, kind = 'regular' }, send) {
     this.id = id; this.map = map; this.diff = diff; this.time = time; this.send = send;
     this.kind = kind; this.w = mapWorld(map).w;
     // step: 1 grab plush, 2 reach bathroom, 3 plush into water, 4 done
     this.players = new Map(players.map((p, i) => [p.id, { id: p.id, ref: p, slot: i, step: 1, tv: null, hidden: null, caught: false, back: false, oni: false }]));
     this.oni = null; this.phase = 'ritual'; this.t = 0; this.limit = RITUAL_LIMIT; this.over = false; this.acc = 0;
-    this.cast({ t: 'start', id, kind, look, map, diff, time, slots: players.map((p) => p.id) });
+    this.cast({ t: 'start', id, kind, map, diff, time, slots: players.map((p) => p.id) });
     this.sync();
   }
   /** should `viewer` be told where `target` is? */

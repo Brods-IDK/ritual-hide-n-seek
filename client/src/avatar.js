@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GEO } from './models.js';
 import { tinted, seeThrough } from './materials.js';
 import { MONKEY as M } from '../../shared/rig.js';
+import { stump } from './flesh.js';
 import { makePlush, makeTV, makeWear, makeRemote, makeVHS, makeTorch, makeKnife, makeGlass, offScreen } from './items.js';
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), _a = V(), _b = V(), _c = V(), _d = V(), _q = Q(), _r = Q(), _m = new THREE.Matrix4(), _x = V(), _y = V(), _z = V();
 export const HELD = ['none', 'remote', 'vhs', 'plush', 'tv', 'torch', 'knife', 'glass'];
@@ -12,7 +13,7 @@ const GRIP = { remote: [[0, -0.022, -0.075], [0.12, 0, 0], 1], vhs: [[0, -0.045,
 
 export class Avatar {
   constructor({ name = '', color = '#c9a87c', cos }, { self = false } = {}) {
-    this.self = self; this.root = new THREE.Group(); this.color = color; this.fur = tinted(color); this.eyesM = eyeMat(); this.yaw = 0; this.talk = 0; this.time = Math.random() * 9; this.held = { L: 'none', R: 'none' }; this.heldObj = {}; this.waist = { plush: true, tv: true }; this.mouth = 0;
+    this.self = self; this.root = new THREE.Group(); this.color = color; this.fur = tinted(color); this.eyesM = eyeMat(); this.yaw = 0; this.talk = 0; this.cut = ''; this.stumps = {}; this.time = Math.random() * 9; this.held = { L: 'none', R: 'none' }; this.heldObj = {}; this.waist = { plush: true, tv: true }; this.mouth = 0;
     const mesh = (g, m = this.fur) => { const o = new THREE.Mesh(GEO[g], m); o.castShadow = true; return o; };
     this.head = new THREE.Group(); this.eyes = mesh('eyes', this.eyesM); this.jaw = mesh('jaw'); this.head.add(mesh('head'), this.eyes, this.jaw); this.root.add(this.head); if (self) this.head.traverse((o) => { o.layers.set(5); });
     // torso, arms and legs: one skinned mesh, bones placed by hand each frame
@@ -34,13 +35,17 @@ export class Avatar {
     if (this.held[side] === kind) return; this.held[side] = kind; if (this.heldObj[side]) this.grips[side].remove(this.heldObj[side]); this.heldObj[side] = null; if (kind === 'none') return;
     const o = { remote: makeRemote, vhs: makeVHS, torch: makeTorch, plush: () => makePlush(this.cos.plush), tv: () => makeTV(this.cos.tv, 0.24, offScreen()).group, knife: () => makeKnife(this.cos.knife), glass: () => makeGlass(this.cos.glass) }[kind](), g = new THREE.Group(), [p, r, s] = GRIP[kind]; g.add(o); g.position.set(...p); g.rotation.set(...r); g.scale.setScalar(s); this.heldObj[side] = g; this.grips[side].add(g);
   }
-  /** glowing shape that shows through walls */
-  highlight(on) {
-    if (!!this.glow === !!on) return; if (!on) { for (const o of this.glow) o.removeFromParent(); this.glow = null; return; } const l = this.glow = [], add = (g, to) => { const o = new THREE.Mesh(GEO[g], seeThrough); o.renderOrder = 8; to.add(o); l.push(o); }; add('head', this.head); for (const s of ['L', 'R']) { add('hand' + s, this.hands[s].userData.o); add('fist' + s, this.hands[s].userData.f); }
-    const b = new THREE.SkinnedMesh(GEO.body, seeThrough); b.frustumCulled = false; b.renderOrder = 8; b.bind(this.body.skeleton, this.body.bindMatrix); b.bindMode = 'attached'; this.frame.add(b); l.push(b);
+  /** which arms are gone: '', 'L', 'R' or both */
+  setCut(cut = '') {
+    if (cut === this.cut) return; this.cut = cut; const k = this.glow && this.glowK; if (k) this.highlight(false); for (const s of ['L', 'R']) { const off = cut.includes(s); this.hands[s].visible = this.grips[s].visible = !off; if (off) this.hold(s, 'none'); if (off && !this.stumps[s]) { const m = this.stumps[s] = stump(0.052, 'arm'), g = s === 'L' ? -1 : 1, b = this.bind['arm' + s]; m.position.set(b[0] + g * 0.028, b[1] - 0.012, b[2]); m.rotation.z = -g * 1.9; this.frame.add(m); } if (this.stumps[s]) this.stumps[s].visible = off; } if (k) this.highlight(k);
+  }
+  /** glowing shape that shows through walls: 'gold', 'white', 'red', or nothing */
+  highlight(kind) {
+    kind = kind || null; if ((this.glowK || null) === kind) return; this.glowK = kind; if (this.glow) { for (const o of this.glow) o.removeFromParent(); this.glow = null; } if (!kind) return; const see = seeThrough(kind), l = this.glow = [], add = (g, to) => { const o = new THREE.Mesh(GEO[g], see); o.renderOrder = 8; to.add(o); l.push(o); }; add('head', this.head); for (const s of ['L', 'R']) if (!this.cut.includes(s)) { add('hand' + s, this.hands[s].userData.o); add('fist' + s, this.hands[s].userData.f); }
+    const b = new THREE.SkinnedMesh(GEO.body, see); b.frustumCulled = false; b.renderOrder = 8; b.bind(this.body.skeleton, this.body.bindMatrix); b.bindMode = 'attached'; this.frame.add(b); l.push(b);
   }
   /** crowds: only nearby bodies cast shadows and carry small details */
-  detail(near) { if (near === this.near) return; this.near = near; this.root.traverse((o) => { if (o.isMesh && o.material !== seeThrough) o.castShadow = near; }); }
+  detail(near) { if (near === this.near) return; this.near = near; this.root.traverse((o) => { if (o.isMesh && !o.material.isShaderMaterial) o.castShadow = near; }); }
   /** head and hands in world space */
   pose(hp, hq, L, R, dt) {
     this.time += dt; this.head.position.copy(hp); this.head.quaternion.copy(hq);
@@ -56,7 +61,7 @@ export class Avatar {
       const S = _a.set(...this.bind['arm' + s]), T = _b.set(0, 0, 0.025).applyQuaternion(h.quat).add(h.pos).sub(this.frame.position).applyQuaternion(_r), D = _c.copy(T).sub(S); let d = D.length() || 0.001; D.divideScalar(d); const U = M.upper, F = M.fore, k = Math.max(1, d / ((U + F) * 0.985)), u = U * k, f = F * k; d = Math.max(d, 0.08);
       const x = Math.min(u, Math.max(-u, (d * d + u * u - f * f) / (2 * d))), y = Math.sqrt(Math.max(0, u * u - x * x)), pole = _d.set(sg * 0.55, -0.25, 0.8); pole.addScaledVector(D, -pole.dot(D)).normalize();
       const ex = S.x + D.x * x + pole.x * y, ey = S.y + D.y * x + pole.y * y, ez = S.z + D.z * x + pole.z * y; const aim = (bone, px, py, pz, qx, qy, qz, len) => { bone.position.set(px, py, pz); _x.set(qx - px, qy - py, qz - pz).normalize().multiplyScalar(sg); _z.set(0, 0, 1); _z.addScaledVector(_x, -_z.dot(_x)); if (_z.lengthSq() < 0.02) _z.set(0, 1, 0).addScaledVector(_x, -_x.y); _z.normalize(); _y.crossVectors(_z, _x); bone.quaternion.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); bone.scale.set(len, 1, 1); };
-      const tx = T.x, ty = T.y, tz = T.z, sx = S.x, sy = S.y, sz = S.z; aim(this.bones['arm' + s], sx, sy, sz, ex, ey, ez, k); aim(this.bones['fore' + s], ex, ey, ez, tx, ty, tz, Math.hypot(tx - ex, ty - ey, tz - ez) / F);
+      const tx = T.x, ty = T.y, tz = T.z, sx = S.x, sy = S.y, sz = S.z; aim(this.bones['arm' + s], sx, sy, sz, ex, ey, ez, k); aim(this.bones['fore' + s], ex, ey, ez, tx, ty, tz, Math.hypot(tx - ex, ty - ey, tz - ez) / F); if (this.cut.includes(s)) for (const n of ['arm', 'fore']) { const q = this.bones[n + s]; q.position.set(sx, sy, sz); q.scale.setScalar(0.001); }
     }
     const sway = Math.sin(this.time * 2.1) * 0.05; this.bones.legL.rotation.x = sway; this.bones.legR.rotation.x = -sway;
     const bl = (this.time % 4.3) < 0.13 ? 0.12 : 1; this.eyes.scale.y = bl; this.mouth += (Math.min(1, this.talk * 5) - this.mouth) * Math.min(1, dt * 18); this.jaw.rotation.x = -this.mouth * 0.26; this.jaw.position.y = -this.mouth * 0.006;

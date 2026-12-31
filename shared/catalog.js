@@ -39,7 +39,7 @@ export const CATALOG = {
     { id: 'panda', name: 'Panda', price: 350 },
     { id: 'fox', name: 'Fox', price: 500 },
   ],
-  // what you look like when you are the Oni (and what hunts your queue when you host a regular game)
+  // regular mode only: what the Oni looks like on YOUR screen
   oni: [
     { id: 'akaoni', name: 'Red Oni', price: 0 },
     { id: 'ghoul', name: 'Ghoul', price: 300 },
@@ -49,13 +49,24 @@ export const CATALOG = {
     { id: 'gasha', name: 'Gashadokuro', price: 1000 },
   ],
 };
-export const CATEGORY_NAMES = { wear: 'MACAQUE', glass: 'SALT WATER GLASS', tv: 'BOX TV', knife: 'RITUAL KNIFE', plush: 'STUFFED ANIMAL', oni: 'YOUR ONI' };
-export const DEFAULT_COSMETICS = { wear: 'none', glass: 'tumbler', tv: 'walnut', knife: 'santoku', plush: 'rabbit', oni: 'akaoni' };
+/** Be The Oni only: what you turn into. Each one must be bought before the next (needs). The ids are also the models. */
+export const MONSTERS = [
+  { id: 'akaoni', name: 'Oni', price: 0, needs: null, power: null, text: ['NO SPECIAL ABILITIES.', 'JUST AN ONI.'] },
+  { id: 'ghoul', name: 'Ghoul', price: 750, needs: 'akaoni', power: 'EAT', cool: 35, fast: 1.15, time: 2.5, text: ['EAT A PLAYER YOU PICKED UP:', '+15% SPEED FOR 2.5 SECONDS.', 'COOLDOWN 35 SECONDS.'] },
+  { id: 'yurei', name: 'Yurei', price: 800, needs: 'ghoul', power: null, perKill: 0.01, text: ['EVERY KILL MAKES YOU', '1% FASTER UNTIL THE', 'ROUND ENDS.'] },
+  { id: 'banshee', name: 'Banshee', price: 850, needs: 'yurei', power: 'SCREECH', cool: 30, range: 10, slow: 0.85, time: 2.75, show: 3, text: ['SCREECH: PLAYERS NEARBY GO', 'BLURRY AND 15% SLOWER.', 'PLAYERS FAR AWAY ARE PINGED.'] },
+  { id: 'wraith', name: 'Wraith', price: 875, needs: 'banshee', power: 'SOUL', cool: 0, time: 1.75, speed: 2.4, text: ['TAKE THE SOUL OF A PLAYER', 'YOU KILLED. IT LEADS YOU', 'TO THE NEAREST ONE.'] },
+  { id: 'gasha', name: 'Gashadokuro', price: 1000, needs: 'wraith', power: null, perKill: 0.015, silent: true, range: 11, text: ['NO FOOTSTEPS. PLAYERS SEE', 'RED WHEN YOU ARE NEAR.', '1.5% FASTER PER KILL.'] },
+];
+export const monster = (id) => MONSTERS.find((m) => m.id === id) || MONSTERS[0];
+export const CATEGORY_NAMES = { wear: 'MACAQUE', glass: 'SALT WATER GLASS', tv: 'BOX TV', knife: 'RITUAL KNIFE', plush: 'STUFFED ANIMAL', oni: 'REGULAR ONI' };
+export const DEFAULT_COSMETICS = { wear: 'none', glass: 'tumbler', tv: 'walnut', knife: 'santoku', plush: 'rabbit', oni: 'akaoni', monster: 'akaoni' };
 export const START_YEN = 300;
 
 export function cleanCosmetics(c) {
   const out = { ...DEFAULT_COSMETICS };
   for (const k in CATALOG) if (c && CATALOG[k].some((i) => i.id === c[k])) out[k] = c[k];
+  if (c) out.monster = monster(c.monster).id;
   return out;
 }
 export const FUR_COLORS = ['#c9a87c', '#8a6a4a', '#5a4636', '#d9d2c3', '#3a3a40', '#c4683a', '#b8403c', '#c77a92', '#7a5aa8', '#3f6ea8', '#3d9490', '#5f8f45', '#c9a638'];

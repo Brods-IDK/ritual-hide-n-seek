@@ -42,6 +42,8 @@ As the Oni:
 | Move in Ritual n' Go Seek | Push off things with your hands | WASD, Space |
 | Search a hiding place | Point and pull the trigger | Look and click |
 | Rip off a head (Go Seek) | Grip a player, grip the head with the other hand, pull your hands apart | Look at a glowing player and click |
+| Rip off an arm (Go Seek) | Grip a player, grip the shoulder with the other hand, pull | Look at a glowing player and press R |
+| Use the Oni's ability | B or Y | Q |
 
 ## Starting a round
 
@@ -52,7 +54,9 @@ As the Oni:
 
 ## Be The Oni
 
-Choose **Be The Oni** on the TV in the Game Modes room, or on the Game Modes page of the main TV. You move to its own lobby, which holds up to 15 players. Two are needed to play. In the big room, take a remote and click **VOTE** on a TV: first for the game, then for the map.
+Choose **Be The Oni** on the TV in the Game Modes room, or on the Game Modes page of the main TV. You move to its own lobby, which holds up to 15 players. Two are needed to play. In the big room, take a remote and click **VOTE** on a TV: first for the game, then for the map. The third room has a TV for each Oni you can become.
+
+In both games the Oni is 2.5% faster than the hiders, its screen is black until it is let out, and its voice is lowered.
 
 **Ritual n' Seek** is played on the apartment, home and house. The first steps are the same as in Regular, but during the stabbing one plush fires a red beam and drags its owner inside. That player is the Oni. The hunt lasts 2:30.
 
@@ -61,18 +65,36 @@ Choose **Be The Oni** on the TV in the Game Modes room, or on the Game Modes pag
 - A hider in the open glows through walls and their TV can be seen, until they hide again. The Oni catches them by touch.
 - If anyone lasts, the hiders win and the Oni has to swallow the salt water.
 
-**Ritual n' Go Seek** is played on the Mansion (three floors) and the Graveyard. The ritual starts at once around the golden bath or the fountain. Everyone gets a 7.5 second head start, then has to survive 3:30 against a legless Oni 1.75 times their size. There are no hiding places.
+**Ritual n' Go Seek** is played on the Mansion (three floors), the Graveyard and the High School (two floors, gym, lunch room and courtyard). The ritual starts at once around the golden bath or the fountain. Everyone gets a 7.5 second head start, then has to survive 3:30 against a legless Oni 1.75 times their size. There are no hiding places.
+
+- The Oni can rip off heads and arms. A hider can go on with one arm. Losing the second one is the end.
+- Every 45 seconds a ping shows everyone through the walls: the Oni in red, the hiders in white.
+- When one hider is left (of two or more), the clock is set to 1:30, pings come every 15 seconds and the music starts.
+- Yen: hiders 125 for surviving, 175 for surviving as the last one, the Oni 150 for getting everyone, 15 for losing.
+
+**The Onis.** Each one needs the one before it. They only count in Be The Oni. The Oni skins in the Cosmetics room are only for Regular, and only you see yours.
+
+| Oni | Yen | Ability |
+|---|---|---|
+| Oni | free | None |
+| Ghoul | 750 | Eats a player it holds: 15% faster for 2.5 seconds, then a 35 second wait |
+| Yurei | 800 | 1% faster with every kill until the round ends |
+| Banshee | 850 | Screech: players nearby get blurry sight and are 15% slower for 2.75 seconds, the others are pinged for the Banshee. 30 second wait |
+| Wraith | 875 | Lets out the soul of a player it killed, which floats towards the nearest player for 1.75 seconds |
+| Gashadokuro | 1000 | No footsteps, but the screen of players nearby turns red. 1.5% faster with every kill |
 
 ## Changing things
 
 | File | What is in it |
 |---|---|
 | `shared/config.js` | Oni difficulties, timers, player limits |
-| `shared/catalog.js` | Shop items and prices |
-| `shared/maps.js`, `shared/onimaps.js` | Rooms, furniture and the lobbies |
+| `shared/catalog.js` | Shop items, the Onis' abilities, prices |
+| `shared/maps.js`, `shared/onimaps.js`, `shared/school.js` | Rooms, furniture and the lobbies |
 | `shared/oni.js`, `shared/match.js` | Oni behaviour, the order of the steps |
 | `shared/onimatch.js`, `shared/vote.js` | The Be The Oni rules and the voting |
 | `client/src/items.js`, `furniture.js`, `tools/bake-models.mjs`, `tools/bake-onis.mjs` | The 3D models |
+| `client/src/gore.js`, `client/src/flesh.js` | Blood, severed parts and bodies |
+| `public/last.mp3` | The last hider music. Replace the file to change the song |
 
 After changing maps or furniture run `npm run light` (a few minutes). After changing a `tools/bake-*.mjs` model file run `npm run models`. Then `npm run build`. `npm test` checks the rules, the maps and the movement.
 
@@ -81,4 +103,5 @@ After changing maps or furniture run `npm run light` (a few minutes). After chan
 - Yen, cosmetics and settings are saved in each player's browser, not on the server, so a determined player could give themselves yen.
 - Voice goes directly between players. On some strict networks (some mobile or school networks) it needs a TURN server, which is not included.
 - Everyone in a room is connected to everyone else for voice, so a full Be The Oni lobby of 15 uses a lot of upload.
+- `public/last.mp3` was supplied by the owner of this project. Check that you may share it before you publish your own copy.
 - The font is DotGothic16, under the SIL Open Font License (`public/font-license.txt`).

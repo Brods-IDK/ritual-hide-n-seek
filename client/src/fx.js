@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+let round = null; const roundTex = () => { if (!round) { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(16, 16, 14, 0, 7); x.fill(); round = new THREE.CanvasTexture(c); } return round; };
 /** Droplets for splashes, drips and the salt water. */
 export class Drops {
-  constructor(scene, n = 260, color = 0xb8d4dc, size = 0.011) { this.n = n; this.p = new Float32Array(n * 3).fill(-99); this.v = new Float32Array(n * 3); this.life = new Float32Array(n); this.i = 0; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); this.o = new THREE.Points(g, new THREE.PointsMaterial({ color, size, transparent: true, opacity: 0.8, depthWrite: false })); this.o.frustumCulled = false; scene.add(this.o); }
+  constructor(scene, n = 260, color = 0xb8d4dc, size = 0.011) { this.n = n; this.p = new Float32Array(n * 3).fill(-99); this.v = new Float32Array(n * 3); this.life = new Float32Array(n); this.i = 0; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); this.o = new THREE.Points(g, new THREE.PointsMaterial({ color, size, map: roundTex(), transparent: true, opacity: 0.8, depthWrite: false })); this.o.frustumCulled = false; scene.add(this.o); }
   burst(pos, dir, n, spread, speed) { for (let k = 0; k < n; k++) { const i = this.i = (this.i + 1) % this.n, r = () => (Math.random() - 0.5) * 2 * spread, s = speed * (0.6 + Math.random() * 0.7); this.p.set([pos.x, pos.y, pos.z], i * 3); this.v.set([(dir.x + r()) * s, (dir.y + r()) * s, (dir.z + r()) * s], i * 3); this.life[i] = 0.9; } }
   update(dt) { let any = false; for (let i = 0; i < this.n; i++) if (this.life[i] > 0) { any = true; this.life[i] -= dt; const k = i * 3; this.v[k + 1] -= 9.8 * dt; for (let j = 0; j < 3; j++) this.p[k + j] += this.v[k + j] * dt; if (this.life[i] <= 0) this.p[k + 1] = -99; } if (any) this.o.geometry.attributes.position.needsUpdate = true; this.o.visible = any; }
 }
@@ -31,3 +32,12 @@ export class RedBeam {
     this.geo.attributes.position.needsUpdate = this.geo.attributes.n3.needsUpdate = true;
   }
 }
+/** A ring of sound flying outwards: the ping and the screech. */
+export class Shock {
+  constructor(scene, color) { this.m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(color) }, k: { value: 0 } }, vertexShader: 'varying vec3 n, v; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.0); n = normalMatrix * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform vec3 c; uniform float k; varying vec3 n, v; void main(){ float f = pow(1.0 - abs(dot(normalize(n), normalize(v))), 3.0); gl_FragColor = vec4(c * (f + 0.04) * k, 1.0); }' })); this.m.visible = false; this.m.renderOrder = 7; this.m.frustumCulled = false; scene.add(this.m); this.t = 9; }
+  go(at, range, secs = 0.9, k = 0.6) { this.m.position.copy(at); this.t = 0; this.range = range; this.secs = secs; this.k = k; }
+  update(dt) { this.t += dt; const u = this.t / (this.secs || 1); this.m.visible = u < 1; if (u < 1) { this.m.scale.setScalar(this.range * (1 - (1 - u) ** 2) + 0.05); this.m.material.uniforms.k.value = this.k * (1 - u); } }
+}
+let dot = null;
+/** a small mark that stays the same size however far away it is */
+export function blip(color) { if (!dot) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.strokeStyle = x.fillStyle = '#fff'; x.lineWidth = 6; x.beginPath(); x.arc(32, 32, 24, 0, 7); x.stroke(); x.beginPath(); x.arc(32, 32, 8, 0, 7); x.fill(); dot = new THREE.CanvasTexture(c); } const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false, fog: false, toneMapped: false })); s.scale.setScalar(0.03); s.renderOrder = 9; return s; }

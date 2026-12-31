@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Room } from '../shared/room.js';
-import { checkCooldown, LOBBY_CAP } from '../shared/config.js';
+import { checkCooldown, LOBBY_CAP, ONI } from '../shared/config.js';
 
 const pose = (x, y, z, L = [x, y, z], R = [x, y, z]) => [x, y, z, 0, 0, 0, 1, ...L, 0, 0, 0, 1, ...R, 0, 0, 0, 1, 0];
 function lobby(n) {
@@ -46,10 +46,39 @@ test("Ritual n' Go Seek: scene starts at once, 7.5 s head start, grab then rip, 
   const L = lobby(4); start(L, 'goseek', 'mansion'); assert.equal(L.ph(), 'cut1'); const m = L.match(), oni = m.victim, hs = ['p0', 'p1', 'p2', 'p3'].filter((i) => i !== oni); L.run(10.3 - 0.3); L.run(0.3); assert.equal(L.ph(), 'head'); assert.ok(L.last('p0', 'phase').left <= 7.5); L.run(7.6); assert.equal(L.ph(), 'hunt'); assert.ok(Math.abs(L.last('p0', 'phase').left - 210) < 0.2);
   L.at(oni, 14, 1, 13.5, [14, 1, 13], [14, 1, 13]); L.at(hs[0], 3, 0.6, 3); L.act(oni, 'seize', { id: hs[0], hand: 'L' }); assert.equal(L.me(hs[0]).held, null, 'too far away'); L.act(oni, 'rip', { id: hs[0] }); assert.equal(L.me(hs[0]).caught, false);
   L.at(hs[0], 14, 0.6, 12.6); L.act(oni, 'seize', { id: hs[0], hand: 'L' }); assert.deepEqual(L.me(hs[0]).held, { hand: 'L' }); L.act(oni, 'free', { id: hs[0] }); assert.equal(L.me(hs[0]).held, null); L.act(oni, 'seize', { id: hs[0], hand: 'R' }); L.act(oni, 'rip', { id: hs[0], hand: 'L' }); assert.equal(L.last(hs[1], 'caught').how, 'rip');
-  L.act(hs[1], 'rip', { id: oni }); assert.equal(L.me(oni).caught, false, 'hiders cannot rip'); L.run(208.5); assert.equal(L.ph(), 'hunt'); L.run(2); assert.equal(L.ph(), 'over'); assert.equal(L.last('p0', 'phase').win, 'hiders'); L.run(6.2); assert.equal(L.last(hs[1], 'result').won, true); assert.equal(L.last(hs[0], 'result').won, false); assert.equal(L.last(oni, 'result').yen, 80);
+  L.act(hs[1], 'rip', { id: oni }); assert.equal(L.me(oni).caught, false, 'hiders cannot rip'); L.run(208.5); assert.equal(L.ph(), 'hunt'); L.run(2); assert.equal(L.ph(), 'over'); assert.equal(L.last('p0', 'phase').win, 'hiders'); L.run(6.2); assert.equal(L.last(hs[1], 'result').won, true); assert.equal(L.last(hs[0], 'result').won, false); assert.equal(L.last(oni, 'result').yen, 15); assert.equal(L.last(hs[1], 'result').yen, 125); assert.equal(L.last(hs[0], 'result').yen, 15);
 });
 test('the round survives people leaving, and a full lobby of 15 can play', () => {
   const L = lobby(15); start(L, 'goseek', 'graveyard'); const m = L.match(); assert.equal(m.players.size, 15); L.run(20); assert.equal(L.ph() ?? m.phase, 'hunt'); const oni = m.victim; L.r.remove(oni); L.run(0.1); assert.equal(m.phase, 'over'); assert.equal(m.win, 'hiders');
   const K = lobby(2); start(K, 'ritual', 'apartment'); K.r.remove('p1'); K.run(0.2); assert.equal(K.r.players.get('p0').match, null);
   const J = lobby(3); start(J, 'goseek', 'mansion'); J.run(18); const o = J.match().victim; for (const id of ['p0', 'p1', 'p2']) if (id !== o) J.r.remove(id); assert.equal(J.match().phase, 'over'); assert.equal(J.match().win, 'oni');
 });
+
+/** a Go Seek hunt that has just begun. The Oni stands in the hall of the mansion, the others far away from it and each other. */
+function hunt(n, look = 'akaoni', map = 'mansion') {
+  const L = lobby(n); for (const p of L.r.players.values()) p.cos.monster = look; start(L, 'goseek', map); L.run(10.3 + 7.6); assert.equal(L.ph(), 'hunt'); const oni = L.match().victim, hs = [...L.r.players.keys()].filter((i) => i !== oni); L.at(oni, 15, 1, 15.6);
+  hs.forEach((id, i) => L.at(id, 2 + i * 0.7, 0.6, 2)); L.near = (id) => L.at(id, 15, 0.6, 14.8); L.away = (id) => L.at(id, 3, 0.6, 3); L.kill = (id) => { L.near(id); L.act(oni, 'seize', { id, hand: 'L' }); L.act(oni, 'rip', { id, hand: 'R' }); L.run(1.5); }; return { L, oni, hs };
+}
+test('arms: one can be lost, the second is the end', () => {
+  const { L, oni, hs } = hunt(4), [a, b] = hs; L.act(oni, 'arm', { id: a, arm: 'L' }); assert.equal(L.me(a).cut, '', 'too far away'); L.near(a); L.act(oni, 'seize', { id: a, hand: 'R' }); L.act(oni, 'arm', { id: a, arm: 'L', hand: 'L' }); assert.deepEqual([L.last(b, 'limb').id, L.last(b, 'limb').arm], [a, 'L']); assert.equal(L.me(a).cut, 'L'); assert.equal(L.me(a).caught, false); assert.equal(L.me(a).held, null, 'dropped');
+  L.act(oni, 'arm', { id: a, arm: 'L' }); assert.equal(L.me(a).cut, 'L', 'busy for a moment'); L.run(1.7); L.near(a); L.act(oni, 'arm', { id: a, arm: 'L' }); assert.equal(L.last(b, 'caught').how, 'arms'); assert.equal(L.me(a).caught, true); L.act(b, 'arm', { id: oni }); assert.equal(L.me(oni).cut, '');
+});
+test('ping: every 45 s, shows everyone who is alive', () => { const { L, oni, hs } = hunt(4); L.run(44); assert.equal(L.last(oni, 'ping'), undefined); L.run(1.5); assert.deepEqual([...L.last(oni, 'ping').ids].sort(), [oni, ...hs].sort()); L.log[oni].length = 0; L.run(44); assert.equal(L.last(oni, 'ping'), undefined); L.run(1.5); assert.ok(L.last(hs[0], 'ping')); });
+test('last hider: clock at 1:30, pings every 15 s, 175 yen for making it', () => {
+  const { L, oni, hs } = hunt(4), [a, b, c] = hs; L.kill(a); assert.equal(L.last(c, 'last'), undefined); L.kill(b); assert.equal(L.last(c, 'last').id, c); assert.equal(L.last(oni, 'last').id, c); assert.ok(Math.abs(L.last(c, 'clock').left - 90) < 2, 'left ' + L.last(c, 'clock').left);
+  L.log[c] = L.log[c].filter((m) => m.t !== 'ping'); L.run(80); assert.equal(L.log[c].filter((m) => m.t === 'ping').length, 5); assert.equal(L.ph(), 'hunt'); L.run(10); assert.equal(L.ph(), 'over'); L.run(6.2); assert.deepEqual([c, a, oni].map((id) => L.last(id, 'result').yen), [175, 15, 15]);
+  const { L: K, oni: o, hs: k } = hunt(3); for (const id of k) K.kill(id); K.run(6.2); assert.deepEqual([o, ...k].map((id) => K.last(id, 'result').yen), [150, 15, 15]);
+  const { L: J, hs: j } = hunt(2); J.run(60); assert.equal(J.last(j[0], 'last'), undefined, 'one against one is not a last stand'); assert.ok(J.last(j[0], 'clock').left > 140);
+});
+test('Ghoul: eats who it holds, 15% faster for 2.5 s, then 35 s of waiting', () => {
+  const { L, oni, hs } = hunt(5, 'ghoul'), [a, b] = hs; L.act(oni, 'power', { id: a }); assert.equal(L.me(a).caught, false); L.near(a); L.act(oni, 'seize', { id: a, hand: 'L' }); L.act(oni, 'power', { id: a }); assert.equal(L.last(b, 'caught').how, 'eat'); assert.equal(L.last(oni, 'speed').k, 1.15); L.run(2.3); assert.equal(L.last(oni, 'speed').k, 1.15); L.run(0.4); assert.equal(L.last(oni, 'speed').k, 1);
+  L.near(b); L.act(oni, 'seize', { id: b, hand: 'L' }); L.act(oni, 'power', { id: b }); assert.equal(L.me(b).caught, false, 'still full'); L.act(oni, 'free', { id: b }); L.run(33); L.near(b); L.act(oni, 'seize', { id: b, hand: 'L' }); L.act(oni, 'power', { id: b }); assert.equal(L.me(b).caught, true);
+});
+test('Yurei and Gashadokuro get faster with every kill, until the round ends', () => { for (const [look, k] of [['yurei', 0.01], ['gasha', 0.015]]) { const { L, oni, hs } = hunt(4, look); L.kill(hs[0]); assert.ok(Math.abs(L.last(oni, 'speed').k - 1 - k) < 1e-9); L.kill(hs[1]); assert.ok(Math.abs(L.last(oni, 'speed').k - 1 - 2 * k) < 1e-9); L.kill(hs[2]); assert.equal(L.last(oni, 'speed').k, 1); } });
+test('Banshee: slows and blurs whoever is near for 2.75 s, and pings the rest for itself only', () => {
+  const { L, oni, hs } = hunt(4, 'banshee'), [a, b, c] = hs; L.near(a); L.act(oni, 'power'); assert.deepEqual(L.last(c, 'screech').hit, [a]); assert.equal(L.last(a, 'speed').k, 0.85); assert.deepEqual([...L.last(oni, 'ping').ids].sort(), [b, c].sort()); assert.equal(L.last(b, 'ping'), undefined); L.run(2.6); assert.equal(L.last(a, 'speed').k, 0.85); L.run(0.3); assert.equal(L.last(a, 'speed').k, 1); L.log[c].length = 0; L.act(oni, 'power'); assert.equal(L.last(c, 'screech'), undefined, 'cooling down');
+});
+test('Wraith: a kill gives one soul, which heads for the nearest hider and stops early', () => {
+  const { L, oni, hs } = hunt(4, 'wraith'), [a, b, c] = hs; L.act(oni, 'power'); assert.equal(L.last(oni, 'soul'), undefined, 'nobody killed yet'); L.kill(a); L.at(b, 15, 0.6, 3); L.at(c, 3, 0.6, 3); L.act(oni, 'power'); const s = L.last(b, 'soul'); assert.equal(s.id, a); assert.equal(s.s, 1.75); assert.ok(Math.abs(s.to[0] - 15) < 0.01 && s.to[2] < s.from[2] - 3 && s.to[2] > 9, JSON.stringify(s)); L.log[oni].length = 0; L.act(oni, 'power'); assert.equal(L.last(oni, 'soul'), undefined, 'only once');
+});
+test('the Oni a player picked is the one they turn into, and High School can be voted for', () => { const { L } = hunt(3, 'gasha', 'school'); assert.equal(L.last('p0', 'phase').monster, 'gasha'); assert.equal(L.match().w.def.id, 'school'); assert.equal(ONI.FASTER, 1.025); });

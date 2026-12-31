@@ -62,6 +62,16 @@ export const PROPS = {
   jizo: { boxes: solid(0.28, 0.62, 0.26) }, ishidoro: { boxes: [[0, 0.5, 0, 0.3, 1.0, 0.3], [0, 1.3, 0, 0.62, 0.6, 0.62]] },
   deadtree: { boxes: [[0, 1.7, 0, 0.34, 3.4, 0.34], [0.72, 2.35, 0, 1.2, 0.17, 0.17], [-0.66, 2.85, 0, 1.05, 0.15, 0.15], [0, 2.05, 0.62, 0.15, 0.15, 1.0], [0, 3.05, -0.55, 0.14, 0.14, 0.9]] },
   torii: { boxes: [[-1.35, 1.5, 0, 0.26, 3.0, 0.26], [1.35, 1.5, 0, 0.26, 3.0, 0.26], [0, 3.05, 0, 3.7, 0.22, 0.32], [0, 2.5, 0, 3.1, 0.18, 0.18]] },
+  onicircle: { boxes: [[0, 0.06, 0, 1.9, 0.12, 1.9]] },
+
+  // ---- the high school ----
+  pond: { boxes: BASIN }, sakura: { boxes: [[0, 1.5, 0, 0.42, 3.0, 0.42], [0.85, 2.35, 0, 1.4, 0.22, 0.22], [-0.8, 2.75, 0, 1.3, 0.2, 0.2], [0, 2.1, 0.75, 0.2, 0.2, 1.2], [0, 3.05, -0.65, 0.18, 0.18, 1.1]] },
+  sdesk: { boxes: [[0, 0.36, 0, 0.62, 0.72, 0.42], [0, 0.22, 0.5, 0.36, 0.44, 0.36]] }, blackboard: { boxes: [] }, lectern: { boxes: solid(0.75, 1.0, 0.5) }, locker: { boxes: solid(0.5, 1.8, 0.5) }, notice: { boxes: [] }, exitsign: { boxes: [] }, tubelight: { boxes: [] }, extinguisher: { boxes: solid(0.2, 0.5, 0.2) },
+  shoelocker: { boxes: solid(2.6, 1.6, 0.62) }, schooldoor: { boxes: [] }, washsink: { boxes: solid(2.6, 0.85, 0.5) }, vending: { boxes: solid(1.0, 1.85, 0.74) }, bench: { boxes: solid(1.6, 0.42, 0.4) },
+  labbench: { boxes: solid(2.3, 0.85, 1.0) }, anatomy: { boxes: solid(0.44, 1.72, 0.4) }, easel: { boxes: solid(0.6, 1.4, 0.5) }, pcdesk: { boxes: [[0, 0.36, 0, 1.4, 0.72, 0.65], [0, 0.94, -0.05, 0.46, 0.44, 0.44]] },
+  cafetable: { boxes: [[0, 0.7, 0, 2.6, 0.08, 0.8], [0, 0.33, 0, 1.9, 0.66, 0.1], [0, 0.22, 0.72, 2.6, 0.44, 0.32], [0, 0.22, -0.72, 2.6, 0.44, 0.32]] }, serving: { boxes: solid(5.2, 0.95, 0.8) },
+  stage: { boxes: [[0, 0.48, 0, 13.9, 0.96, 3.4], [-6.2, 0.32, 1.95, 1.2, 0.64, 0.4], [-6.2, 0.16, 2.35, 1.2, 0.32, 0.4], [6.2, 0.32, 1.95, 1.2, 0.64, 0.4], [6.2, 0.16, 2.35, 1.2, 0.32, 0.4]] }, gymlines: { boxes: [] },
+  hoop: { boxes: [[0, 3.2, 0.62, 1.8, 1.1, 0.06], [0, 3.3, 0.3, 0.3, 0.3, 0.6]] }, gallery: { boxes: [[0, 3.32, 0, 1.3, 0.16, 15.0], [0.62, 3.88, 0, 0.06, 0.96, 15.0]] }, vault: { boxes: solid(0.95, 1.15, 0.5) }, mats: { boxes: solid(2.0, 0.5, 1.2) }, ballcart: { boxes: solid(0.95, 0.95, 0.65) },
 };
 for (const p of Object.values(PROPS)) if (p.hide && !p.hide.stand) {
   let front = 0.3; for (const b of p.boxes) front = Math.max(front, b[2] + b[5] / 2);

@@ -22,6 +22,10 @@ export const ONI = {
   BEAM_AT: 6, BEAM_LEN: 4,                            // when the plush spits its beam, and for how long
   GATHER: 15,                                          // Go Seek waits this long at most for slow devices to load the map
   CUT1: 17, GO_CUT: 10.2, SEARCH: 1.6, HOLD: 9, SCALE: 1.75,
+  SWING: { hider: { boost: 2.1, top: 1.3 }, oni: { boost: 0.6, top: 1.3325 } }, WALK: { ritual: 2.7, goseek: 3.5 }, FASTER: 1.025,   // hiders' base speed in each game; the Oni is 2.5% faster
+  PING: 45, PING_LAST: 15, PING_SHOW: 4,               // Go Seek: seconds between pings, and how long one shows everybody
+  LAST: 90,                                            // Go Seek: the clock when one hider is left
+  YEN: { win: 125, last: 175, oni: 150, lose: 15 },    // Go Seek rewards
 };
 /** seconds between two searches of a hiding place: 25 with two players, one less for each extra player, 12 with a full lobby */
 export const checkCooldown = (players) => Math.max(12, 25 - Math.max(0, players - 2));

@@ -1,6 +1,6 @@
 // Clickable CRT screens. Each screen redraws only when something on it changes.
 import * as THREE from 'three';
-import { CATALOG, CATEGORY_NAMES, FUR_COLORS } from '../../shared/catalog.js';
+import { CATALOG, CATEGORY_NAMES, FUR_COLORS, monster } from '../../shared/catalog.js';
 import { MAP_LIST } from '../../shared/maps.js';
 import { ALL_MAPS, GAMES } from '../../shared/onimaps.js';
 import { DIFFICULTIES, TIMES, fmtTime, MAX_PLAYERS } from '../../shared/config.js';
@@ -68,7 +68,7 @@ export function mainScreen(app, oni = false) {
 export function shopScreen(app) {
   let cat = 'wear'; app.shopPick = { cat, id: app.profile.cos.wear };
   const s = new Screen(1024, 768, (s) => {
-    s.rect(0, 0, 1024, 92, INK.deep); s.text('COSMETICS', 34, 50, 56, INK.yellow); s.text(`YEN ${app.profile.yen}`, 990, 50, 50, INK.green, 'right'); Object.keys(CATALOG).forEach((k, i) => s.btn('c' + k, 24, 112 + i * 87, 330, 79, { oni: 'ONI', wear: 'MACAQUE', glass: 'SALT WATER', tv: 'BOX TV', knife: 'KNIFE', plush: 'PLUSHIE' }[k], () => { cat = k; app.shopPick = { cat, id: app.profile.cos[k] }; }, { on: cat === k, size: 44 }));
+    s.rect(0, 0, 1024, 92, INK.deep); s.text('COSMETICS', 34, 50, 56, INK.yellow); s.text(`YEN ${app.profile.yen}`, 990, 50, 50, INK.green, 'right'); Object.keys(CATALOG).forEach((k, i) => s.btn('c' + k, 24, 112 + i * 87, 330, 79, { oni: 'ONI', wear: 'MACAQUE', glass: 'SALT WATER', tv: 'BOX TV', knife: 'KNIFE', plush: 'PLUSHIE' }[k], () => { cat = k; app.shopPick = { cat, id: app.profile.cos[k] }; }, { on: cat === k, size: 44 })); if (cat === 'oni') s.text('REGULAR MODE ONLY. ONLY YOU SEE IT.', 690, 596, 34, INK.dim, 'center', 620);
     const X = 380, pick = app.shopPick.id; CATALOG[cat].forEach((it, i) => { const y = 112 + i * 63, own = app.owns(cat, it.id); s.btn('i' + it.id, X, y, 620, 57, '', () => { app.shopPick = { cat, id: it.id }; }, { on: pick === it.id }); const c = pick === it.id ? '#101a4a' : INK.white; s.text(it.name.toUpperCase(), X + 18, y + 30, 40, c); s.text(app.profile.cos[cat] === it.id ? 'WORN' : own ? 'OWNED' : String(it.price), X + 604, y + 30, 38, pick === it.id ? '#101a4a' : own ? INK.green : INK.yellow, 'right'); });
     const it = CATALOG[cat].find((q) => q.id === pick), own = app.owns(cat, pick), on = app.profile.cos[cat] === pick, can = app.profile.yen >= it.price; s.btn('do', 24, 640, 976, 104, on ? 'EQUIPPED' : own ? `EQUIP ${it.name.toUpperCase()}` : can ? `BUY ${it.name.toUpperCase()} FOR ${it.price} YEN` : `NEED ${it.price - app.profile.yen} MORE YEN`, () => app.buyOrEquip(cat, pick), { off: on || (!own && !can), size: 54, c: INK.green });
   }); s.state = () => [cat, app.shopPick.id, app.profile.yen, JSON.stringify(app.profile.cos)].join('|'); return s;
@@ -106,4 +106,14 @@ export function voteScreen(app, stage, game, opt) {
     if (going) { s.rect(60, 536, 904, 116, INK.green); s.text(`STARTING IN ${v.left}`, 512, 596, 76, '#06230f', 'center'); } else s.btn('vote', 60, 536, 904, 116, mine ? 'YOUR VOTE' : v.open ? 'VOTE' : `NEEDS ${v.need || 1} MORE PLAYER${(v.need || 1) > 1 ? 'S' : ''}`, () => { app.net.send({ t: 'vote', o: opt }); app.sound.play('vhs'); }, { on: mine, off: !v.open, size: 76, c: INK.green });
     s.text(going ? 'CHOSEN' : `${n} PLAYER${n === 1 ? '' : 'S'} VOTED`, 512, 712, 56, n ? INK.yellow : INK.dim, 'center');
   }); s.state = () => JSON.stringify(app.vote) + app.net.id; return s;
+}
+/** One of the six TVs in the Oni room: a monster you can turn into in Be The Oni */
+export function monsterScreen(app, M) {
+  const s = new Screen(1024, 768, (s) => {
+    const own = app.hasMonster(M.id), on = app.profile.cos.monster === M.id, free = !M.needs || app.hasMonster(M.needs), yen = app.profile.yen, can = free && yen >= M.price, pick = (app.monsterPick || app.profile.cos.monster) === M.id;
+    s.rect(0, 0, 1024, 100, INK.deep); s.text(M.name.toUpperCase(), 34, 54, 68, INK.yellow, 'left', 640); s.text(own ? (on ? 'IN USE' : 'OWNED') : `${M.price} YEN`, 990, 54, 52, own ? INK.green : INK.cyan, 'right');
+    s.btn('look', 24, 122, 420, 480, '', () => { app.monsterPick = M.id; }); if (s.photo) s.g.drawImage(s.photo, 40, 0, 432, 512, 32, 130, 404, 464); if (!own) { s.g.fillStyle = 'rgba(4,8,40,.35)'; s.g.fillRect(32, 130, 404, 464); } s.frame(24, 122, 420, 480, s.hover === 'look' ? INK.white : pick ? INK.yellow : INK.line, 7);
+    s.text(M.power || M.perKill ? 'ABILITY' : 'NO ABILITY', 476, 158, 46, INK.dim); M.text.forEach((t, i) => s.text(t, 476, 222 + i * 58, 42, INK.white, 'left', 524)); s.text(M.silent ? 'FOOTSTEPS: NONE' : 'HAS ITS OWN FOOTSTEPS', 476, 432, 38, INK.dim, 'left', 524); if (M.needs) s.text(`NEEDS ${monster(M.needs).name.toUpperCase()}`, 476, 490, 40, free ? INK.green : INK.red, 'left', 524); s.text(`YOU HAVE ${yen} YEN`, 476, 556, 42, INK.yellow, 'left', 524);
+    s.btn('do', 24, 628, 976, 116, on ? 'EQUIPPED' : own ? 'EQUIP' : !free ? `BUY THE ${monster(M.needs).name.toUpperCase()} FIRST` : can ? `BUY FOR ${M.price} YEN` : `NEED ${M.price - yen} MORE YEN`, () => { app.monsterPick = M.id; app.buyMonster(M.id); }, { off: on || (!own && !can), on, size: 66, c: INK.green });
+  }); s.state = () => [app.profile.yen, app.profile.cos.monster, app.monsterPick, app.profile.owned.length].join('|'); return s;
 }

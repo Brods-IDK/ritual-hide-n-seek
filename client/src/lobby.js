@@ -1,10 +1,11 @@
 // The apartment you load into: the TVs, remotes, tapes, queue squares and the cosmetics display.
 import * as THREE from 'three';
 import { LOBBY } from '../../shared/maps.js';
+import { MONSTERS } from '../../shared/catalog.js';
 import { GAMES, ONI_LOBBY } from '../../shared/onimaps.js';
 import { makeTV, makeRemote, makeVHS, makeItem, makeGlass, makeKnife, makePlush } from './items.js';
-import { mainScreen, shopScreen, modeScreen, queueScreen, voteScreen } from './screens.js';
-import { OniView } from './oniview.js';
+import { mainScreen, shopScreen, modeScreen, queueScreen, voteScreen, monsterScreen } from './screens.js';
+import { OniView, onisReady } from './oniview.js';
 import { Avatar } from './avatar.js';
 const V = (...a) => new THREE.Vector3(...a), _a = V(), _q = new THREE.Quaternion(), ray = new THREE.Raycaster();
 
@@ -68,11 +69,23 @@ export class OniLobby extends Base {
     for (const x of v.three) for (const d of [-0.5, 0.5]) this.item('remote', V(x + d, 0.256, 1.35), 0.2 * Math.sign(d));
     this.sets = []; const row = (key, xs, list, stage, game2) => list.forEach((o, i) => { const t = this.tv(['walnut', 'red', 'black', 'cream'][(i + (stage === 'map' ? 1 : 0)) % 4], 1.62, xs[i], v.y, v.z, 0, voteScreen(game, stage, game2, o), 0.62); t.key = key; t.opt = o; t.k = 0; t.on = false; t.o.visible = false; this.sets.push(t); });
     row('mode', v.two, Object.keys(GAMES), 'mode'); for (const [id, q] of Object.entries(GAMES)) row('map' + id, q.maps.length > 2 ? v.three : v.two, q.maps, 'map', id);
+    const O = ONI_LOBBY.onis; this.stageAt = [O.stage[0], 0, O.stage[1]]; this.monsters = MONSTERS.map((m, i) => { const t = this.tv(['red', 'walnut', 'black', 'cream', 'black', 'gold'][i], 1.5, O.x[i], O.y, O.z, 0, monsterScreen(game, m), 0.62); t.opt = m.id; return t; }); for (const x of [20.2, 24.2, 28.2]) this.item('remote', V(x, 0.256, 1.2), 0.2);
+  }
+  /** a photograph of each monster for its TV, taken once the models are here */
+  #portraits() {
+    const r = this.g.r, S = 512, rt = new THREE.WebGLRenderTarget(S, S, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, 0.1, 20), key = new THREE.DirectionalLight(0xffd9b0, 4.2), rim = new THREE.DirectionalLight(0xff2a18, 5), fill = new THREE.HemisphereLight(0x8fa6ff, 0x301010, 1.1); key.position.set(-1.4, 1.6, 2.4); rim.position.set(1.8, 1.2, -2); sc.add(key, rim, fill); sc.background = new THREE.Color(0x050a30); cam.position.set(0.25, 1.72, 2.35); cam.lookAt(0, 1.5, 0);
+    const buf = new Uint8Array(S * S * 4), was = r.xr.enabled; r.xr.enabled = false; for (const t of this.monsters) { const o = new OniView({ bathCenter: [0, 0, 0] }, { look: t.opt }); o.see([0, 0, 0, Math.PI, 'patrol', '', -1]); for (let i = 0; i < 40; i++) o.update(0.04); sc.add(o.root); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.readRenderTargetPixels(rt, 0, 0, S, S, buf); r.setRenderTarget(null); o.root.removeFromParent(); o.dispose(); const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), d = x.createImageData(S, S); for (let y = 0; y < S; y++) for (let i = 0; i < S; i++) { const a = ((S - 1 - y) * S + i) * 4, b = (y * S + i) * 4; for (let k = 0; k < 3; k++) d.data[b + k] = LUT[buf[a + k]]; d.data[b + 3] = 255; } x.putImageData(d, 0, 0); t.screen.photo = c; t.screen.dirty = true; } r.xr.enabled = was; rt.dispose();
+  }
+  /** the Oni room: whichever one you look at stands in the circle */
+  #onis(dt) {
+    const g = this.g, me = g.player.head.pos; if (me.x < 17.4) { if (this.model) this.model.root.visible = false; return; } if (!this.shot && onisReady()) { this.shot = true; this.#portraits(); } const id = g.monsterPick || g.profile.cos.monster; if (this.model?.pick !== id && onisReady()) { this.model?.dispose(); this.model = new OniView({ bathCenter: [0, 0, 0] }, { look: id }); this.model.pick = id; this.model.root.traverse((o) => { o.castShadow = false; }); this.group.add(this.model.root); g.sound.play('growl', V(...this.stageAt)); } const o = this.model; if (!o) return; o.root.visible = true; const [x, , z] = this.stageAt; o.see([x, 0.02, z, Math.PI + 0.7 * Math.sin(g.time * 0.45) + Math.atan2(me.x - x, me.z - z) * 0.5, 'patrol', '', -1]); o.update(dt);
   }
   update(dt) {
-    const g = this.g, v = g.vote; this.things(dt); const show = v.stage === 'mode' ? 'mode' : 'map' + v.game;
+    const g = this.g, v = g.vote; this.#onis(dt); this.things(dt); const show = v.stage === 'mode' ? 'mode' : 'map' + v.game;
     // sets that are not needed switch off, shrink away, and the next ones take their place
     const busy = this.sets.some((t) => t.key !== show && t.k > 0.01); for (const t of this.sets) { const want = t.key === show && !busy && !(v.stage === 'start' && t.opt !== v.map); if (want && t.k === 0) g.sound.play('tvon', t.pos); if (!want && t.on) g.sound.play('tvoff', t.pos); t.on = want; t.k = Math.min(1, Math.max(0, t.k + (want ? dt * 1.8 : -dt * 2.2))); t.o.visible = t.k > 0; const e = 1 - (1 - t.k) ** 3; t.o.scale.set(Math.max(0.001, e), Math.max(0.001, e), Math.max(0.001, e * 0.62)); const U = t.screen.mat.uniforms; U.uOn.value = want ? Math.max(0, t.k * 1.6 - 0.6) : t.k * 0.4; U.uStatic.value = t.k < 0.92 ? 1 : 0; if (!t.on) t.screen.leave(); }
     this.screens(g.player.head.pos); if (v.stage === 'start') { if (v.left !== this.last) { this.last = v.left; g.sound.play('tick'); g.prepare(v.map); g.toast(`${v.left}`, 1.4); } } else this.last = null;
   }
 }
+// a bright, slightly crushed picture, the way an old set shows it
+const LUT = Array.from({ length: 256 }, (_, i) => { const v = (i / 255) * 1.5, k = (v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14); return Math.round(255 * Math.min(1, k) ** (1 / 2.2)); });

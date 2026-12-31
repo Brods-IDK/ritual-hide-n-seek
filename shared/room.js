@@ -82,7 +82,7 @@ export class Room {
   }
   #begin(q) {
     const players = q.members.map((id) => this.players.get(id)).filter(Boolean);
-    this.#enter(new Match({ id: ++this.mid, map: q.map, diff: q.diff, time: q.time, players, look: this.players.get(q.host)?.cos.oni }, this.send), players);
+    this.#enter(new Match({ id: ++this.mid, map: q.map, diff: q.diff, time: q.time, players }, this.send), players);
     Object.assign(q, freshQueue(q.id));
   }
   #enter(m, players) {

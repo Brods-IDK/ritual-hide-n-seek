@@ -29,7 +29,7 @@ const DEF = {
   woodfloor: { roughness: 1, tex: 1 }, tatami: { roughness: 0.92, tex: 1 }, plaster: { roughness: 0.95, tex: 1 }, tile: { roughness: 1, tex: 1 }, mosaic: { roughness: 1, tex: 1 }, wood: { roughness: 0.55, tex: 1 }, lacquer: { roughness: 0.16, tex: 'wood' },
   paper: { roughness: 0.95, tex: 1 }, fabric: { roughness: 0.98, tex: 1 }, asanoha: { roughness: 0.98, tex: 1 }, lino: { roughness: 1, tex: 1 }, carpet: { roughness: 1, tex: 1 }, cardboard: { roughness: 0.95, tex: 1 }, wicker: { roughness: 0.8, tex: 1 },
   marble: { roughness: 1, tex: 1 }, parquet: { roughness: 1, tex: 1 }, brick: { roughness: 0.96, tex: 1 }, stone: { roughness: 0.92, tex: 1 }, ground: { roughness: 0.98, tex: 1 }, blade: { roughness: 0.9, side: THREE.DoubleSide },
-  metal: { roughness: 1, metalness: 0.9, tex: 1 }, plastic: { roughness: 0.42, tex: 1 }, gloss: { roughness: 0.1 }, matte: { roughness: 0.9 }, print: { roughness: 0.75 }, glass: { roughness: 0.04, transparent: true, opacity: 0.22, depthWrite: false }, leaf: { roughness: 0.6, side: THREE.DoubleSide }, cloth: { roughness: 0.98, tex: 'fabric', side: THREE.DoubleSide }, glow: { basic: 1 }, water: { roughness: 0.03, transparent: true, opacity: 0.62, depthWrite: false },
+  metal: { roughness: 1, metalness: 0.9, tex: 1 }, plastic: { roughness: 0.42, tex: 1 }, gloss: { roughness: 0.1 }, matte: { roughness: 0.9 }, print: { roughness: 0.75 }, glass: { roughness: 0.04, transparent: true, opacity: 0.22, depthWrite: false }, leaf: { roughness: 0.6, side: THREE.DoubleSide }, cloth: { roughness: 0.98, tex: 'fabric', side: THREE.DoubleSide }, glow: { basic: 1 }, printglow: { basic: 'print' }, water: { roughness: 0.03, transparent: true, opacity: 0.62, depthWrite: false },
 };
 /** Builds all shared materials. MAT = baked scenery, LIVE = same look for things that move. */
 export async function buildMaterials(step) {
@@ -37,7 +37,7 @@ export async function buildMaterials(step) {
   for (const k of keys) { tex[k] = TEX[k](); step?.(++i / (keys.length + 1)); await new Promise((r) => setTimeout(r)); }
   const atlas = printAtlas(FONT);
   for (const [k, { tex: t, basic, ...o }] of Object.entries(DEF)) {
-    if (basic) { MAT[k] = LIVE[k] = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: true }); continue; }
+    if (basic) { MAT[k] = LIVE[k] = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: true, ...(basic === 'print' ? { map: atlas, color: 0x8a8a8a } : {}) }); continue; }
     const p = { ...o, vertexColors: true, ...(t ? tex[t === 1 ? k : t] : {}), ...(k === 'print' ? { map: atlas } : {}) };
     MAT[k] = patchStatic(new THREE.MeshStandardMaterial(p)); LIVE[k] = new THREE.MeshStandardMaterial(p); MAT[k].name = LIVE[k].name = k;
   }
@@ -48,7 +48,9 @@ export function tinted(color, o = {}) {
   m.onBeforeCompile = (s) => { s.uniforms.tint = m.userData.tint; s.fragmentShader = 'uniform vec3 tint;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb * mix(vec3(1.0), tint, vColor.a);'); };
   m.customProgramCacheKey = () => 'tinted'; return m;
 }
-/** Red-gold rim that ignores walls: how the Oni sees somebody who has left their hiding spot. */
-export const seeThrough = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, c: { value: new THREE.Color('#ff5a22') } },
+/** A rim that ignores walls. gold: somebody the Oni can catch. white and red: hiders and the Oni while a ping shows them. */
+const SEE = { gold: '#ff5a22', white: '#dfe9ff', red: '#ff0a12' }, sights = {}, clock = { value: 0 };
+export const seeThrough = (kind = 'gold') => (sights[kind] ||= new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: clock, c: { value: new THREE.Color(SEE[kind]) } },
   vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nvarying vec3 vN; varying vec3 vV; varying float vY;\nvoid main(){\n#include <beginnormal_vertex>\n#include <skinbase_vertex>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\nvec4 p = modelViewMatrix * vec4(transformed, 1.0); vN = normalize(normalMatrix * objectNormal); vV = normalize(-p.xyz); vY = (modelMatrix * vec4(transformed, 1.0)).y; gl_Position = projectionMatrix * p; }',
-  fragmentShader: 'uniform float t; uniform vec3 c; varying vec3 vN; varying vec3 vV; varying float vY;\nvoid main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.6); float s = 0.75 + 0.25 * sin(vY * 60.0 - t * 9.0); gl_FragColor = vec4(c * (0.16 + 1.15 * f) * s, 1.0); }' });
+  fragmentShader: 'uniform float t; uniform vec3 c; varying vec3 vN; varying vec3 vV; varying float vY;\nvoid main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.6); float s = 0.75 + 0.25 * sin(vY * 60.0 - t * 9.0); gl_FragColor = vec4(c * (0.16 + 1.15 * f) * s, 1.0); }' }));
+seeThrough.time = clock; seeThrough.color = (k) => SEE[k];

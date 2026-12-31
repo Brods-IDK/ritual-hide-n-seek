@@ -24,7 +24,7 @@ function wallPieces(def, CEIL) {
       if (!pos && !neg) continue;
       const op = ops.find((o) => o.a <= m && o.b >= m)?.o;
       const base = { axis: L.axis, c: L.c, a, b, f: L.f, pos, neg };
-      if (!op) out.push({ ...base, y0: 0, y1: CEIL });
+      if (!op) out.push({ ...base, y0: 0, y1: CEIL });   // y1 at the ceiling: buildWorld closes it up to the next floor
       else { out.push({ ...base, y0: op.h, y1: CEIL, op }); if (op.window) out.push({ ...base, y0: 0, y1: op.y0, op }); }
     }
   }
@@ -61,20 +61,20 @@ function ruin(q, k) {
 }
 
 export function buildWorld(def) {
-  const FH = def.H || FLOOR_H, CH = def.C || CEIL;
-  const w = { def, id: def.id, H: FH, C: CH, rooms: def.rooms.map((r) => ({ ...r, f: r.f || 0, y: (r.f || 0) * FH })), walls: wallPieces(def, CH), boxes: [], spots: [], floors: [], ceilings: [], rails: [], floorsN: 1, stairs: (def.stairs || []).map((s) => ({ f: 0, wall: 's', ...s })) };
+  const FH = def.H || FLOOR_H, CH = def.C || CEIL, many = def.rooms.some((r) => r.f);
+  const w = { def, id: def.id, H: FH, C: CH, rooms: def.rooms.map((r) => ({ ...r, f: r.f || 0, y: (r.f || 0) * FH })), walls: wallPieces(def, CH).map((p) => ({ ...p, top: p.y1 === CH && many ? FH : p.y1 })), boxes: [], spots: [], floors: [], ceilings: [], rails: [], floorsN: 1, stairs: (def.stairs || []).map((s) => ({ f: 0, wall: 's', ...s })) };
   w.floorsN = 1 + Math.max(...w.rooms.map((r) => r.f));
   const add = (b, tag) => { b.tag = tag; w.boxes.push(b); return b; };
   for (const p of w.walls) {
-    const y = p.f * FH, h = p.y1 - p.y0, cy = y + (p.y0 + p.y1) / 2, len = p.b - p.a, m = (p.a + p.b) / 2;
+    const y = p.f * FH, h = p.top - p.y0, cy = y + (p.y0 + p.top) / 2, len = p.b - p.a, m = (p.a + p.b) / 2;
     add(p.axis === 'x' ? aabb(m, cy, p.c, len, h, WALL_T) : aabb(p.c, cy, m, WALL_T, h, len), 'wall');
     if (p.op?.window && p.y0 === 0) { const wy = y + (p.op.y0 + p.op.h) / 2, wh = p.op.h - p.op.y0; const b = add(p.axis === 'x' ? aabb(m, wy, p.c, len, wh, 0.05) : aabb(p.c, wy, m, 0.05, wh, len), 'window'); b.glass = true; }
   }
   // holes in the floor of level f (and the ceiling below it): stairwells and open galleries
   const holes = (f) => [...w.stairs.filter((s) => s.f === f - 1).map((s) => (s.wall === 's' ? [s.x0, s.z0 - 0.02, s.x1, s.z1 + 0.1] : [s.x0, s.z0 - 0.1, s.x1, s.z1 + 0.02])), ...(def.voids || []).filter((v) => v.f === f).map((v) => v.r)];
   for (const r of w.rooms) {
-    for (const s of slab(r.r, holes(r.f))) { w.floors.push({ r: s, y: r.y, room: r }); add(aabb((s[0] + s[2]) / 2, r.y - 0.1, (s[1] + s[3]) / 2, s[2] - s[0], 0.2, s[3] - s[1]), 'floor'); }
-    if (def.outdoor) continue;
+    if (!r.air) for (const s of slab(r.r, holes(r.f))) { w.floors.push({ r: s, y: r.y, room: r }); add(aabb((s[0] + s[2]) / 2, r.y - 0.1, (s[1] + s[3]) / 2, s[2] - s[0], 0.2, s[3] - s[1]), 'floor'); }
+    if (def.outdoor || r.open || r.tall) continue;   // open: a courtyard. tall: goes on up into the 'air' room above it
     for (const s of slab(r.r, holes(r.f + 1))) { w.ceilings.push({ r: s, y: r.y + CH, room: r }); add(aabb((s[0] + s[2]) / 2, r.y + CH + (FH - CH - 0.2) / 2, (s[1] + s[3]) / 2, s[2] - s[0], FH - CH - 0.2, s[3] - s[1]), 'ceil'); }
   }
   const rail = (x0, z0, x1, z1, y) => { w.rails.push({ x0, z0, x1, z1, y }); add(aabb((x0 + x1) / 2, y + 0.45, (z0 + z1) / 2, Math.max(0.06, x1 - x0), 0.9, Math.max(0.06, z1 - z0)), 'rail'); };
@@ -87,6 +87,10 @@ export function buildWorld(def) {
   if (def.outdoor) {
     const [x0, z0, x1, z1] = w.rooms[0].r, X = (x0 + x1) / 2, Z = (z0 + z1) / 2, H = 9; for (const b of [aabb(X, H / 2, z0, x1 - x0, H, 0.3), aabb(X, H / 2, z1, x1 - x0, H, 0.3), aabb(x0, H / 2, Z, 0.3, H, z1 - z0), aabb(x1, H / 2, Z, 0.3, H, z1 - z0)]) add(b, 'bound');
     (def.ruins || []).forEach((q, k) => { for (const b of ruin(q, k + 1)) add(b, b.tag); });
+  }
+  else { // a shell round the building, and a lid on it: whatever happens, nobody ends up outside
+    const R = w.rooms.map((r) => r.r), x0 = Math.min(...R.map((r) => r[0])), z0 = Math.min(...R.map((r) => r[1])), x1 = Math.max(...R.map((r) => r[2])), z1 = Math.max(...R.map((r) => r[3])), t = WALL_T / 2, X = (x0 + x1) / 2, Z = (z0 + z1) / 2, W = x1 - x0 + 3, D = z1 - z0 + 3, H = w.floorsN * FH + 2, y = H / 2 - 1;
+    for (const b of [aabb(x0 - t - 0.75, y, Z, 1.5, H, D), aabb(x1 + t + 0.75, y, Z, 1.5, H, D), aabb(X, y, z0 - t - 0.75, W, H, 1.5), aabb(X, y, z1 + t + 0.75, W, H, 1.5), aabb(X, w.floorsN * FH + 0.75, Z, W, 1.5, D), aabb(X, -0.95, Z, W, 1.5, D)]) add(b, 'bound');
   }
   w.props = def.props.filter((p) => !p[4]?.skip).map(([type, x, z, r = 0, o = {}]) => ({ type, x, z, r, y: (o.f || 0) * FH, f: o.f || 0, ...o }));
   for (const p of w.props) {

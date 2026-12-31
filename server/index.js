@@ -11,7 +11,7 @@ import { cleanCode } from '../shared/catalog.js';
 import { LOBBY_CAP, TICK } from '../shared/config.js';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.bin': 'application/octet-stream', '.woff2': 'font/woff2', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.bin': 'application/octet-stream', '.woff2': 'font/woff2', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 const zipped = new Map();
 
 export function createServer() {
@@ -25,7 +25,7 @@ export function createServer() {
       const head = { 'content-type': MIME[extname(file)] || 'application/octet-stream', etag, 'cache-control': 'no-cache', 'permissions-policy': 'xr-spatial-tracking=(self), microphone=(self)' };
       if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); res.end(); return; }
       let body = await readFile(file);
-      if (/gzip/.test(req.headers['accept-encoding'] || '') && !file.endsWith('.woff2')) { if (!zipped.has(key)) zipped.set(key, gzipSync(body)); body = zipped.get(key); head['content-encoding'] = 'gzip'; }
+      if (/gzip/.test(req.headers['accept-encoding'] || '') && !/\.(woff2|mp3)$/.test(file)) { if (!zipped.has(key)) zipped.set(key, gzipSync(body)); body = zipped.get(key); head['content-encoding'] = 'gzip'; }
       res.writeHead(200, head); res.end(body);
     } catch { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('Not found'); }
   });

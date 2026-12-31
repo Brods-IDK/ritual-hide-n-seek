@@ -8,6 +8,8 @@ const lerp = (a, b, t) => a + (b - a) * t, S = Math.sin, C = Math.cos;
 const SKIN = { akaoni: { g: 'oni', r: 0.52 }, ghoul: { g: 'ghoul', r: 0.6 }, yurei: { g: 'yurei', r: 0.82 }, banshee: { g: 'banshee', r: 0.7, glow: '#0b2a30' }, wraith: { g: 'wraith', r: 0.9 }, gasha: { g: 'gasha', r: 0.55 } };
 let ready = null; /** data: promise of the bytes of onis.bin */
 export const loadOnis = (data) => (ready ||= data.then(parseModels).catch((e) => { console.warn('extra Onis did not load', e); ready = null; }));
+/** true once all six bodies are loaded */
+export const onisReady = () => !!GEO.gasha;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _m = new THREE.Matrix4(), I4 = new THREE.Matrix4();
 const TURN = { L: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2), R: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2) };
 export class OniView {
@@ -17,17 +19,24 @@ export class OniView {
     for (const [n, par, p] of ONI_BONES) { const b = new THREE.Bone(); pos[n] = p; const q = par ? pos[par] : [0, 0, 0]; b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); (par ? this.b[par] : this.inner).add(b); this.b[n] = b; list.push(b); }
     this.rest = Object.fromEntries(Object.entries(this.b).map(([k, b]) => [k, b.position.clone()])); this.root.updateMatrixWorld(true);
     // bind in model units, whatever size it is drawn at
-    this.sk = new THREE.Skeleton(list, list.map((b) => { const [, , p] = ONI_BONES.find((q) => this.b[q[0]] === b); return new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]); })); this.meshes = []; this.eyeM = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.sk = new THREE.Skeleton(list, list.map((b) => { const [, , p] = ONI_BONES.find((q) => this.b[q[0]] === b); return new THREE.Matrix4().makeTranslation(-p[0], -p[1], -p[2]); })); this.meshes = []; this.eyeM = new THREE.MeshBasicMaterial({ vertexColors: true }); this.blood = { value: 0 }; this.maw = { value: 0 };
     this.dress(GEO[SKIN[look]?.g] ? look : 'akaoni'); if (this.look !== look && SKIN[look]) ready?.then(() => { if (GEO[SKIN[look].g] && !this.dead) this.dress(look); });
-    this.p = new THREE.Vector3(); this.tp = new THREE.Vector3(); this.yaw = 0; this.ty = 0; this.state = 'rise'; this.t = 0; this.time = 0; this.phase = 0; this.speed = 0; this.k = { hunch: 0, reach: 0, lean: 0, roar: 0 }; this.root.visible = false; this.fresh = true; this.gone = 0; this.leaving = false; this.old = new THREE.Vector3(); this.jaw = 0;
+    this.p = new THREE.Vector3(); this.tp = new THREE.Vector3(); this.yaw = 0; this.ty = 0; this.state = 'rise'; this.t = 0; this.time = 0; this.phase = 0; this.speed = 0; this.k = { hunch: 0, reach: 0, lean: 0, roar: 0 }; this.tame = false; this.root.visible = false; this.fresh = true; this.gone = 0; this.leaving = false; this.old = new THREE.Vector3(); this.jaw = 0;
   }
   dress(look) {
     this.look = look; for (const m of this.meshes) { this.inner.remove(m); if (m.material !== this.eyeM) m.material.dispose(); } this.meshes = []; const s = SKIN[look];
     const mk = (g, m, part) => { if (!GEO[g]) return; const o = new THREE.SkinnedMesh(GEO[g], m); o.castShadow = part !== 'eyes' && !this.isSelf; o.receiveShadow = true; o.frustumCulled = false; o.bindMode = 'attached'; o.bind(this.sk, I4); o.userData.part = part; this.inner.add(o); this.meshes.push(o); return o; };
-    const M = (r) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, side: THREE.DoubleSide, ...(s.glow ? { emissive: s.glow } : {}) }); mk(s.g, M(s.r), 'body'); if (!this.isSelf) { mk(s.g + 'Hair', M(0.7), 'hair'); mk(s.g + 'Eyes', this.eyeM, 'eyes'); } if (this.legless) mk(look + 'Tail', M(0.9), 'tail');
+    const M = (r) => this.#bloody(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: r, side: THREE.DoubleSide, ...(s.glow ? { emissive: s.glow } : {}) })); mk(s.g, M(s.r), 'body'); if (!this.isSelf) { mk(s.g + 'Hair', M(0.7), 'hair'); mk(s.g + 'Eyes', this.eyeM, 'eyes'); } if (this.legless) mk(look + 'Tail', M(0.9), 'tail');
     // hidden bones collapse to a point, taking their part of the mesh with them
-    if (this.isSelf) for (const n of ['head', 'neck']) this.b[n].scale.setScalar(0.001); if (this.legless) for (const n of ['legL', 'legR']) this.b[n].scale.setScalar(0.001); this.glow?.length && this.highlight(true);
+    if (this.isSelf) for (const n of ['head', 'neck']) this.b[n].scale.setScalar(0.001); if (this.legless) for (const n of ['legL', 'legR']) this.b[n].scale.setScalar(0.001); if (this.glowK) { const k = this.glowK; this.glowK = null; this.highlight(k); }
   }
+  /** every kill leaves more blood on the hands and forearms, and a meal leaves it on the face */
+  #bloody(m) {
+    m.onBeforeCompile = (s) => { s.uniforms.uBlood = this.blood; s.uniforms.uMaw = this.maw; s.vertexShader = 'varying vec3 vBind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
+      s.fragmentShader = 'uniform float uBlood, uMaw; varying vec3 vBind;\nfloat bh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\nfloat bn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(bh(i), bh(i + vec3(1,0,0)), f.x), mix(bh(i + vec3(0,1,0)), bh(i + vec3(1,1,0)), f.x), f.y), mix(mix(bh(i + vec3(0,0,1)), bh(i + vec3(1,0,1)), f.x), mix(bh(i + vec3(0,1,1)), bh(i + vec3(1,1,1)), f.x), f.y), f.z); }\nfloat gB;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float gn = bn(vBind * 38.0) * 0.6 + bn(vBind * 90.0) * 0.4; float arm = smoothstep(1.0 - 0.62 * uBlood, 1.0, abs(vBind.x)) * step(0.01, uBlood) * 1.5; float mouth = uMaw * smoothstep(0.17, 0.03, distance(vBind, vec3(0.0, 1.70, -0.16))) * 1.5; gB = smoothstep(0.42, 0.6, max(arm, mouth) - gn * 0.55 + 0.1); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.004, 0.004), gB * 0.93);').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.16, gB);'); };
+    m.customProgramCacheKey = () => 'bloody'; return m;
+  }
+  soak(k, maw) { this.blood.value = Math.min(1, this.blood.value + k); if (maw) this.maw.value = 1; }
   dispose() { this.dead = true; this.root.removeFromParent(); for (const m of this.meshes) m.material.dispose(); this.sk.dispose(); }
   /** stretch-free two bone arm from the shoulder to a wrist; long reaches lengthen it a little */
   #arm(s, h) {
@@ -47,8 +56,8 @@ export class OniView {
     if (!this.legless) for (const s of ['L', 'R']) { const g = s === 'L' ? 1 : -1, q = s === 'L' ? p : p + Math.PI, l = S(q + Math.PI), knee = Math.max(0, C(q + Math.PI)) * w, a = Math.acos(Math.max(0.05, 1 - crouch / 0.92)); set('leg' + s, l * 0.5 * w + a, 0, g * -0.04); set('shin' + s, -(knee * 0.95 + a * 2 + 0.04), 0, 0); set('foot' + s, a * 0.95 + knee * 0.2 - Math.max(0, -l) * 0.3 * w, 0, 0); }
     this.root.updateMatrixWorld(true); this.#arm('L', L); this.#arm('R', R); this.eyeM.color.setScalar(1.1 + 0.35 * S(t * 7));
   }
-  /** glowing outline that shows through walls */
-  highlight(on) { for (const m of this.glow || []) m.removeFromParent(); this.glow = on ? this.meshes.filter((m) => m.userData.part === 'body').map((m) => { const o = new THREE.SkinnedMesh(m.geometry, seeThrough); o.bindMode = 'attached'; o.bind(this.sk, I4); o.frustumCulled = false; o.renderOrder = 8; this.inner.add(o); return o; }) : []; }
+  /** glowing outline that shows through walls: 'red', or nothing */
+  highlight(kind) { kind = kind || null; if ((this.glowK || null) === kind) return; this.glowK = kind; for (const m of this.glow || []) m.removeFromParent(); this.glow = kind ? this.meshes.filter((m) => m.userData.part === 'body').map((m) => { const o = new THREE.SkinnedMesh(m.geometry, seeThrough(kind)); o.bindMode = 'attached'; o.bind(this.sk, I4); o.frustumCulled = false; o.renderOrder = 8; this.inner.add(o); return o; }) : []; }
   /** server snapshot */
   see(o) { this.tp.set(o[0], o[1], o[2]); this.ty = o[3]; if (o[4] !== this.state) { this.state = o[4]; this.t = 0; this.onState?.(o[4]); } this.room = o[5]; this.spot = o[6]; if (this.fresh) { this.p.copy(this.tp); this.yaw = this.ty; this.fresh = false; } this.root.visible = true; }
   vanish() { this.leaving = true; this.gone = 0; }

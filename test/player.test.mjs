@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Collision } from '../client/src/physics.js';
 import { Player } from '../client/src/player.js';
 import { mapWorld } from '../shared/match.js';
+import { ONI } from '../shared/config.js';
 
 function vrRig(boxes, x, z, yaw = 0) {
   const hand = () => ({ on: true, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), aim: new THREE.Quaternion(), rayPos: new THREE.Vector3(), rayQuat: new THREE.Quaternion(), stick: [0, 0] });
@@ -42,11 +43,22 @@ test('desktop walking climbs the stairs and is stopped by walls', () => {
   const { w } = mapWorld('house'), { p, input } = vrRig(w.boxes, 4.4, 7.05, -Math.PI / 2); input.vr = false; input.head.pos.set(0, 0.62, 0); p.spawn(4.4, 0, 7.05, -Math.PI / 2); input.keys.add('KeyW'); for (let i = 0; i < 72 * 2.6; i++) p.update(1 / 72); assert.ok(p.rig.position.y > 2.6, 'height ' + p.rig.position.y); for (let i = 0; i < 400; i++) p.update(1 / 72); assert.ok(p.head.pos.x < 13);
 });
 test('the giant Oni of Go Seek swings along like a player, only bigger', () => {
-  const { w } = mapWorld('mansion'), { p, input } = vrRig(w.boxes, 14, 14); p.form({ scale: 1.75 }); p.spawn(14, 0, 14, 0); for (const h of [input.L, input.R]) h.pos.y = 1.1; for (let i = 0; i < 200; i++) p.update(1 / 72); assert.ok(p.head.pos.y > 0.85 && p.head.pos.y < 1.2, 'eye height ' + p.head.pos.y); const z = p.head.pos.z;
-  for (let i = 0; i < 72 * 2; i++) { swing(input, i / 72); p.update(1 / 72); } assert.ok(Math.hypot(p.head.pos.x - 14, p.head.pos.z - z) > 1.5, 'moved ' + (p.head.pos.z - z)); assert.ok(p.head.pos.y > 0.4 && p.head.pos.y < 3);
+  const { w } = mapWorld('mansion'), { p, input } = vrRig(w.boxes, 15, 16.4); p.form({ scale: 1.75, ...ONI.SWING.oni }); p.spawn(12, 0, 15.6, -Math.PI / 2); for (const h of [input.L, input.R]) h.pos.y = 1.1; for (let i = 0; i < 200; i++) p.update(1 / 72); assert.ok(p.head.pos.y > 0.85 && p.head.pos.y < 1.2, 'eye height ' + p.head.pos.y); const x = p.head.pos.x, z = p.head.pos.z;
+  for (let i = 0; i < 72 * 2; i++) { swing(input, i / 72); p.update(1 / 72); } assert.ok(Math.hypot(p.head.pos.x - x, p.head.pos.z - z) > 1.5, 'moved ' + (p.head.pos.z - z)); assert.ok(p.head.pos.y > 0.4 && p.head.pos.y < 3);
 });
 test("the Oni of Ritual n' Seek walks with the left stick, upright, and does not pass walls", () => {
   const { w } = mapWorld('home'), { p, input } = vrRig(w.boxes, 7.6, 5.35); p.form({ tall: 1.56, speed: 2.35 }); p.spawn(7.6, 0, 5.35, 0); for (let i = 0; i < 30; i++) p.update(1 / 72); assert.ok(Math.abs(p.head.pos.y - 1.56) < 0.03, 'eye height ' + p.head.pos.y);
   const x = p.head.pos.x; input.L.stick = [1, 0]; for (let i = 0; i < 72; i++) p.update(1 / 72); assert.ok(p.head.pos.x - x > 1.2, 'moved ' + (p.head.pos.x - x)); for (let i = 0; i < 72 * 8; i++) p.update(1 / 72); const R = w.rooms.map((r) => r.r[2]); assert.ok(p.head.pos.x < Math.max(...R)); assert.ok(Math.abs(p.head.pos.y - 1.56) < 0.5);
   input.L.stick = [0, 0]; p.form(); p.spawn(7.6, 0, 5.35, 0); for (let i = 0; i < 300; i++) p.update(1 / 72); assert.ok(p.head.pos.y < 0.75, 'back to monkey size ' + p.head.pos.y);
 });
+
+/** metres per second while swinging along an endless floor */
+function pace(form, style, mult = 1, secs = 4) { const { p, input } = vrRig([{ x0: -500, x1: 500, y0: -1, y1: 0, z0: -500, z1: 500, tag: 'floor' }], 0, 0); p.form(form); p.mult = mult; p.spawn(0, 0, 0, 0); for (const h of [input.L, input.R]) h.pos.y = 1.1; for (let i = 0; i < 100; i++) p.update(1 / 72); for (let i = 0; i < 72; i++) { swing(input, i / 72, style); p.update(1 / 72); } const z = p.head.pos.z; for (let i = 72; i < 72 * (secs + 1); i++) { swing(input, i / 72, style); p.update(1 / 72); } return Math.abs(p.head.pos.z - z) / secs; }
+test('Go Seek in VR: the giant Oni is 2.5% faster than the hiders for the same swings', () => {
+  let h = 0, o = 0; for (const hz of [1.1, 1.4, 1.8, 2.2]) for (const sw of [0.26, 0.34, 0.4]) { h += pace(ONI.SWING.hider, { hz, sw }); o += pace({ scale: ONI.SCALE, ...ONI.SWING.oni }, { hz, sw }); } assert.ok(o / h > 1.01 && o / h < 1.04, 'ratio ' + (o / h).toFixed(3));
+});
+test('walking: the Oni is 2.5% faster, and effects change the speed', () => {
+  const go = (form, mult = 1) => { const { p, input } = vrRig([{ x0: -500, x1: 500, y0: -1, y1: 0, z0: -500, z1: 500, tag: 'floor' }], 0, 0); input.vr = false; input.head.pos.set(0, 0.62, 0); p.form(form); p.mult = mult; p.spawn(0, 0, 0, 0); input.keys.add('KeyW'); for (let i = 0; i < 72; i++) p.update(1 / 72); const z = p.head.pos.z; for (let i = 0; i < 144; i++) p.update(1 / 72); return Math.abs(p.head.pos.z - z) / 2; };
+  for (const k of ['ritual', 'goseek']) { const h = go({ speed: ONI.WALK[k] }), o = go(k === 'goseek' ? { scale: ONI.SCALE, speed: ONI.WALK[k] * ONI.FASTER } : { tall: 1.56, speed: ONI.WALK[k] * ONI.FASTER }); assert.ok(Math.abs(o / h - 1.025) < 0.002, `${k} ${o / h}`); assert.ok(Math.abs(go({ speed: ONI.WALK[k] }, 0.85) / h - 0.85) < 0.002); }
+});
+test('a lost arm no longer pushes', () => { const { p, input } = vrRig([{ x0: -500, x1: 500, y0: -1, y1: 0, z0: -500, z1: 500, tag: 'floor' }], 0, 0); p.spawn(0, 0, 0, 0); p.cut = 'L'; for (const h of [input.L, input.R]) h.pos.y = 1.1; for (let i = 0; i < 100; i++) p.update(1 / 72); for (let i = 0; i < 144; i++) { swing(input, i / 72); input.R.pos.y = 1.3; p.update(1 / 72); } assert.ok(Math.abs(p.head.pos.z) < 0.15, 'moved ' + p.head.pos.z); for (let i = 0; i < 144; i++) { swing(input, i / 72); p.update(1 / 72); } assert.ok(Math.abs(p.head.pos.z) > 0.8, 'one arm is enough to crawl'); });
